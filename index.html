@@ -3,6 +3,57 @@
   <head>
     <meta charset="utf-8"/>
     <title>CS 412/512 Final Project</title>
+    <style>
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
+
+      #glcanvas {
+        display: block;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      /* Crosshair */
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: white;
+      }
+
+      /* Health display */
+      #healthHUD {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 5px;
+      }
+
+      #healthBar {
+        width: 200px;
+        height: 15px;
+        background: #444;
+        margin-top: 8px;
+      }
+
+      #healthFill {
+        width: 100%;
+        height: 100%;
+        background: #43b65d;
+      }
+    </style>
     <script src="textures_util.js"></script>
     <script src="gl.js"></script>
     <script src="math.js"></script>
@@ -11,6 +62,9 @@
     <script src="transform.js"></script>
     <script src="material.js"></script>
     <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="tree.js"></script>
+    <script src="person.js"></script>
     <script src="camera.js"></script>
     <script src="Monster.js"></script>
     <script src="player.js"></script>
@@ -23,6 +77,7 @@
     <script>
       var gl, gRenderLoop, gShader;
       var gModels = [];
+      var gTree = null;
       var gMonsters = [];
 
       var gCamera, gPlayer;
@@ -116,6 +171,32 @@
 
         gModels.push(floor);
 
+        // Create zombie
+        const zombie = new Monster("zombie");
+        zombie.setPosition(0, 0, 0);
+        gMonsters.push(zombie);
+        gModels.push(zombie.createModel(gl));
+
+        // Procedural tree — trunks and branches only.
+        function spawnTree(presetName) {
+          if (gTree) {
+            const i = gModels.indexOf(gTree);
+            if (i !== -1) gModels.splice(i, 1);
+          }
+
+          const params = Object.assign({}, TreePresets[presetName], {
+            origin: new Vector3(0, 0, -8)
+          });
+
+          gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
+          gModels.push(gTree);
+        }
+
+        spawnTree("oak");
+
+        const person = new Person(gl);
+        gModels.push(person);
+
         window.addEventListener("resize", () => {
           gl.fFitScreen(0.95, 0.9);
           gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
@@ -124,26 +205,66 @@
         gRenderLoop = new RenderLoop(onRender).start();
       });
 
+    function updateHUD() {
+      const healthPercent =
+        (gPlayer.health / gPlayer.maxHealth) * 100;
+
+      document.getElementById("healthText").textContent =
+        gPlayer.health + " / " + gPlayer.maxHealth;
+
+      const healthFill = document.getElementById("healthFill");
+
+      healthFill.style.width = healthPercent + "%";
+
+      // Change color based on remaining health
+      if (healthPercent > 60) {
+        healthFill.style.background = "#43b65d";
+      } else if (healthPercent > 30) {
+        healthFill.style.background = "orange";
+      } else {
+        healthFill.style.background = "red";
+      }
+    }
+
     function onRender(dt) {
-        gPlayer.update(Math.min(dt, 0.05));
+        var step = Math.min(dt, 0.05);
+        gPlayer.update(step);
         gCamera.updateView();
         gLighting.update(dt); // Update lighting system
         gl.fClear();
         gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
         gLighting.apply(gShader, gCamera); // Upload global lighting properties
 
+        // Update monsters
+        for (const monster of gMonsters) {
+          monster.update(Math.min(dt, 0.05), gPlayer);
+        }
+
         for (const model of gModels) {
-            gLighting.applyMaterial(gShader, model);
-            gShader.renderModel(model.preRender());
+            gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
         }
 
         gLighting.renderDebug(gShader);
+
+        updateHUD();
     }
     </script>
   </head>
   <body>
     <div id="canvasContainer">
       <canvas id="glcanvas"></canvas>
+
+      <div id="hud">
+        <div id="crosshair">+</div>
+
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
+
+          <div id="healthBar">
+            <div id="healthFill"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </body>
 </html>
