@@ -1,10 +1,24 @@
 class Block {
-    constructor(Node, room) {
-        this.Node = Node;
-        this.room = room;
+    constructor() {
+        this.row = null;
+        this.col = null;
+        this.index = null;
+        this.status = 'unvisited';
+        this.adjacentBlocks = [];
+        this.connections = [];
+        this.room = null;
     }
 
-    chooseEnvironment() {}
+    setPosition(row, col) {
+        this.row = row;
+        this.col = col;
+        this.index = { row: row, col: col };
+    }
+    getPosition() {
+        return this.index;
+    }
 
-
+    setRoom(room) {
+        this.room = room;
+    }
 }
