@@ -57,6 +57,7 @@ class Model {
     }
 
     addChild(child) {
+        child.transform.renderable = child;
         this.transform.addChild(child.transform);
         return this;
     }

@@ -44,28 +44,54 @@ class Shader {
         this.gl.deleteProgram(this.program);
     }
 
-    renderModel(model) {
-        this.setModelMatrix(model.transform.getViewMatrix());
-        this.gl.bindVertexArray(model.mesh.vao); // endable vao to set all predef attrib for shader
+    // Draws a whole part tree. beforeDraw(part) is called for each visible part
+    // so lighting, color, and normal matrices can be uploaded per part.
+    renderModel(model, parentWorld, beforeDraw) {
+        var world = parentWorld || null;
+        this.drawSubtree(model.transform, model, world, beforeDraw);
+        return this;
+    }
 
-        if (model.mesh.noCulling) {
+    drawSubtree(node, part, parentWorld, beforeDraw) {
+        // updateMatrix uses the supplied parent joint matrix instead of walking
+        // the ancestor chain again. Children inherit this node's joint frame.
+        node.updateMatrix(parentWorld);
+        var jointWorld = node.getJointMatrix();
+
+        if (part) {
+            if (beforeDraw) beforeDraw(part);
+            this.setModelMatrix(node.getViewMatrix());
+            this.drawMesh(part.mesh);
+        }
+
+        for (var child of node.children) {
+            this.drawSubtree(child, child.renderable, jointWorld, beforeDraw);
+        }
+
+        return this;
+    }
+
+    drawMesh(mesh) {
+        this.gl.bindVertexArray(mesh.vao); // enable vao to set all predef attrib for shader
+
+        if (mesh.noCulling) {
             this.gl.disable(this.gl.CULL_FACE);
         }
-        if (model.mesh.doBlending) {
+        if (mesh.doBlending) {
             this.gl.enable(this.gl.BLEND);
         }
-        
-        if (model.mesh.indexCount) {
-            this.gl.drawElements(model.mesh.drawMode, model.mesh.indexCount, this.gl.UNSIGNED_SHORT, 0);
+
+        if (mesh.indexCount) {
+            this.gl.drawElements(mesh.drawMode, mesh.indexCount, this.gl.UNSIGNED_SHORT, 0);
         } else {
-            this.gl.drawArrays(model.mesh.drawMode, 0, model.mesh.vertexCount);
+            this.gl.drawArrays(mesh.drawMode, 0, mesh.vertexCount);
         }
 
         this.gl.bindVertexArray(null);
-        if (model.mesh.noCulling) {
+        if (mesh.noCulling) {
             this.gl.enable(this.gl.CULL_FACE);
         }
-        if (model.mesh.doBlending) {
+        if (mesh.doBlending) {
             this.gl.disable(this.gl.BLEND);
         }
 
