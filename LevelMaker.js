@@ -1,8 +1,6 @@
 function primsLevelMaker(numBlocks, difficulty) {
     const rows = numBlocks / 2;
-    const cols = rows;
-
-    const roomNumbers = [1, 2, 3, 4, 5, 6]; 
+    const cols = rows; 
 
     const grid = initializeGrid(rows, cols);
     const visited = new Set();
@@ -15,8 +13,7 @@ function primsLevelMaker(numBlocks, difficulty) {
     frontier.add(startBlock);
     let currentBlock = startBlock;
 
-
-
+    recursiveSpanningTree(currentBlock, visited, frontier, grid, difficulty);
 
 }
 
