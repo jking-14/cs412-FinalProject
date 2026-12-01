@@ -3,6 +3,57 @@
   <head>
     <meta charset="utf-8"/>
     <title>CS 412/512 Final Project</title>
+    <style>
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
+
+      #glcanvas {
+        display: block;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      /* Crosshair */
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: white;
+      }
+
+      /* Health display */
+      #healthHUD {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 5px;
+      }
+
+      #healthBar {
+        width: 200px;
+        height: 15px;
+        background: #444;
+        margin-top: 8px;
+      }
+
+      #healthFill {
+        width: 100%;
+        height: 100%;
+        background: #43b65d;
+      }
+    </style>
     <script src="textures_util.js"></script>
     <script src="gl.js"></script>
     <script src="math.js"></script>
@@ -120,6 +171,12 @@
 
         gModels.push(floor);
 
+        // Create zombie
+        const zombie = new Monster("zombie");
+        zombie.setPosition(0, 0, 0);
+        gMonsters.push(zombie);
+        gModels.push(zombie.createModel(gl));
+
         // Procedural tree — trunks and branches only.
         function spawnTree(presetName) {
           if (gTree) {
@@ -148,6 +205,27 @@
         gRenderLoop = new RenderLoop(onRender).start();
       });
 
+    function updateHUD() {
+      const healthPercent =
+        (gPlayer.health / gPlayer.maxHealth) * 100;
+
+      document.getElementById("healthText").textContent =
+        gPlayer.health + " / " + gPlayer.maxHealth;
+
+      const healthFill = document.getElementById("healthFill");
+
+      healthFill.style.width = healthPercent + "%";
+
+      // Change color based on remaining health
+      if (healthPercent > 60) {
+        healthFill.style.background = "#43b65d";
+      } else if (healthPercent > 30) {
+        healthFill.style.background = "orange";
+      } else {
+        healthFill.style.background = "red";
+      }
+    }
+
     function onRender(dt) {
         var step = Math.min(dt, 0.05);
         gPlayer.update(step);
@@ -157,17 +235,36 @@
         gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
         gLighting.apply(gShader, gCamera); // Upload global lighting properties
 
+        // Update monsters
+        for (const monster of gMonsters) {
+          monster.update(Math.min(dt, 0.05), gPlayer);
+        }
+
         for (const model of gModels) {
             gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
         }
 
         gLighting.renderDebug(gShader);
+
+        updateHUD();
     }
     </script>
   </head>
   <body>
     <div id="canvasContainer">
       <canvas id="glcanvas"></canvas>
+
+      <div id="hud">
+        <div id="crosshair">+</div>
+
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
+
+          <div id="healthBar">
+            <div id="healthFill"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </body>
 </html>

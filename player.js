@@ -7,12 +7,26 @@ class Player {
     this.sensitivity = 0.002;
     this.keys = {};
 
+    // Player health
+    this.maxHealth = 100;
+    this.health = this.maxHealth;
+
     // Player hitbox
     this.hbWidth = 0.6;
     this.hbHeight = 1.8;
     this.hbDepth = 0.6;
 
     this.initControls();
+  }
+
+  // Reduce player health
+  takeDamage(amount) {
+    this.health = Math.max(0, this.health - amount);
+  }
+
+  // Restore player health
+  heal(amount) {
+    this.health = Math.min(this.maxHealth, this.health + amount);
   }
 
   initControls() {
