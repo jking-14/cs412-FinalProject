@@ -49,8 +49,8 @@ class Revolver {
 
         this.model.setPosition(this.baseX + offsetX, this.baseY + offsetY, this.baseZ);
 
-        const pitch = Math.sin(this.walkTime * 14) * 1.0);
-        const roll = Math.sin(this.walkTime * 7) * 2.0);
+        const pitch = Math.sin(this.walkTime * 14) * 1.0;
+        const roll = Math.sin(this.walkTime * 7) * 2.0;
 
         this.model.setRotation(this.basePitch + pitch * this.walkBlend, this.baseYaw, this.baseRoll + roll * this.walkBlend);
     }
