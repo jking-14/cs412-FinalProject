@@ -23,7 +23,8 @@
 
 // roomTypes: the room numbers (see RoomType in Rooms.js) that open blocks may
 // use. Defaults to just graveyards while the other room types are unbuilt.
-function primsLevelMaker(numBlocks, difficulty, gl, roomTypes = [RoomType.GRAVEYARD]) {
+function primsLevelMaker(numBlocks, difficulty, gl ) {
+    roomTypes = [RoomType.GRAVEYARD, RoomType.DUNGEON]
     const rows = Math.max(1, Math.floor(numBlocks / 2));
     const cols = rows;
 

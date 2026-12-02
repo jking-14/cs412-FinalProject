@@ -16,7 +16,7 @@
 const RoomType = {
     WALL: 0,
     LIBRARY: 1,
-    KITCHEN: 2,
+    DUNGEON: 2,
     HALLWAY: 3,
     GRAVEYARD: 4,
     BEDROOM: 5,
@@ -66,7 +66,7 @@ class Room {
             case "wall":        this.content = this.#wall(o); break;
             case "graveyard":   this.content = this.#graveYard(o); break;
             case "library":     this.content = this.#library(o); break;
-            case "kitchen":     this.content = this.#kitchen(o); break;
+            case "dungeon":     this.content = this.#dungeon(o); break;
             case "hallway":     this.content = this.#hallway(o); break;
             case "bedroom":     this.content = this.#bedroom(o); break;
             case "dinningRoom": this.content = this.#dinningRoom(o); break;
@@ -104,10 +104,17 @@ class Room {
             seed: o.seed
         });
     }
+    #dungeon(o) {
+        return new DungeonRoom(this.gl, {
+            size: o.size - 1,
+            origin: o.origin,
+            gates: o.gates,
+            seed: o.seed
+        });
+    }
 
     // Not built yet: these get a plain floor so the maze stays walkable.
     #library(o) { return this.#placeholder(o, [0.35, 0.25, 0.15]); }
-    #kitchen(o) { return this.#placeholder(o, [0.6, 0.6, 0.55]); }
     #hallway(o) { return this.#placeholder(o, [0.4, 0.4, 0.45]); }
     #bedroom(o) { return this.#placeholder(o, [0.45, 0.3, 0.35]); }
     #dinningRoom(o) { return this.#placeholder(o, [0.4, 0.3, 0.2]); }
@@ -128,7 +135,7 @@ class Room {
         switch (roomNumber) {
             case RoomType.WALL:        this.roomType = "wall"; break;
             case RoomType.LIBRARY:     this.roomType = "library"; break;
-            case RoomType.KITCHEN:     this.roomType = "kitchen"; break;
+            case RoomType.DUNGEON:     this.roomType = "dungeon"; break;
             case RoomType.HALLWAY:     this.roomType = "hallway"; break;
             case RoomType.GRAVEYARD:   this.roomType = "graveyard"; break;
             case RoomType.BEDROOM:     this.roomType = "bedroom"; break;

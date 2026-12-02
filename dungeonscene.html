@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <title>CS 412/512 Final Project - Dungeon Room Test</title>
+    <style>
+      body {
+        margin: 0;
+        background: #020404;
+      }
+
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
+
+      #glcanvas {
+        display: block;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      /* Crosshair */
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: white;
+      }
+
+      /* Health display */
+      #healthHUD {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 5px;
+      }
+
+      #healthBar {
+        width: 200px;
+        height: 15px;
+        background: #444;
+        margin-top: 8px;
+      }
+
+      #healthFill {
+        width: 100%;
+        height: 100%;
+        background: #43b65d;
+      }
+
+      /* Room generator controls */
+      #roomPanel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.65);
+        border-radius: 5px;
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        color: #ddd;
+        line-height: 1.7;
+      }
+
+      #roomPanel input[type="number"] {
+        width: 70px;
+      }
+
+      #roomPanel .hint {
+        color: #999;
+        font-size: 12px;
+      }
+    </style>
+    <script src="textures_util.js"></script>
+    <script src="gl.js"></script>
+    <script src="math.js"></script>
+    <script src="shaders.js"></script>
+    <script src="render_loop.js"></script>
+    <script src="transform.js"></script>
+    <script src="material.js"></script>
+    <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="camera.js"></script>
+    <script src="player.js"></script>
+    <!-- Lighting system -->
+    <script src="lighting/light.js"></script>
+    <script src="lighting/lighting_debug.js"></script>
+    <script src="lighting/lighting_system.js"></script>
+    <script src="lighting/lighting_shaders.js"></script>
+    <!-- Dungeon room (load order matters: see dungeon/DungeonConfig.js) -->
+    <script src="dungeon/DungeonConfig.js"></script>
+    <script src="dungeon/DungeonHelpers.js"></script>
+    <script src="dungeon/DungeonKit.js"></script>
+    <script src="dungeon/StoneArch.js"></script>
+    <script src="dungeon/Chain.js"></script>
+    <script src="dungeon/Lantern.js"></script>
+    <script src="dungeon/CeilingHole.js"></script>
+    <script src="dungeon/DungeonShell.js"></script>
+    <script src="dungeon/Doorway.js"></script>
+    <script src="dungeon/PrisonCell.js"></script>
+    <script src="dungeon/Workbench.js"></script>
+    <script src="dungeon/ChainRail.js"></script>
+    <script src="dungeon/WorkTable.js"></script>
+    <script src="dungeon/WoodenWheel.js"></script>
+    <script src="dungeon/PlankStack.js"></script>
+    <script src="dungeon/Crate.js"></script>
+    <script src="dungeon/Barrel.js"></script>
+    <script src="dungeon/RubblePile.js"></script>
+    <script src="dungeon/DungeonRoom.js"></script>
+    <script>
+      var gl, gRenderLoop, gShader;
+      var gModels = [];
+      var gMonsters = [];      // Player.checkCollision reads this
+
+      var gCamera, gPlayer;
+      var gLighting;
+      var gDungeon = null;
+      var gRoomLights = [];
+
+      // URL options: dungeonscene.html?size=20&seed=5&gates=north,south
+      // (textures load from files, so serve the folder over http:
+      //  python -m http.server, then open http://localhost:8000/dungeonscene.html)
+      var params = new URLSearchParams(window.location.search);
+
+      window.addEventListener("load", function () {
+        gl = GLInstance("glcanvas").fFitScreen(1.0, 1.0).fClear();
+
+        gl.clearColor(0.01, 0.02, 0.02, 1.0);
+        gl.fClear();
+
+        gCamera = new Camera();
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+
+        // Same movement controls as index.html: click to lock the mouse,
+        // WASD to move, mouse to look.
+        gPlayer = new Player(gCamera, gl.canvas);
+
+        // Also block movement through the walls, piers and props.
+        var baseCheck = gPlayer.checkCollision.bind(gPlayer);
+        gPlayer.checkCollision = function (position) {
+          if (baseCheck(position)) return true;
+          return gDungeon !== null &&
+              gDungeon.collidesWithBox(gPlayer.getHitbox(position));
+        };
+
+        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+
+        // Underground: no sun or moon, a dim teal-green ambient (the color of
+        // the reference image) plus the room's own lanterns and skylight.
+        gLighting = new LightingSystem(gl);
+        gLighting
+            .setEnabled(true)
+            .setAmbientColor(0.45, 0.8, 0.72)
+            .setAmbientIntensity(0.26)
+            .setDebugMode(false);
+
+        // Dusty air: thin fog that fades distant stone into the dark.
+        gLighting
+            .setFogEnabled(true)
+            .setFogColor(0.02, 0.05, 0.045)
+            .setFogDensity(0.045);
+
+        // UI
+        var sizeInput = document.getElementById("roomSize");
+        var seedInput = document.getElementById("roomSeed");
+        if (params.has("size")) sizeInput.value = params.get("size");
+        if (params.has("seed")) seedInput.value = params.get("seed");
+        if (params.has("gates")) {
+          params.get("gates").split(",").forEach(function (g) {
+            var box = document.getElementById("gate-" + g.trim());
+            if (box) box.checked = true;
+          });
+        }
+
+        document.getElementById("generateBtn").addEventListener("click", generateRoom);
+        document.getElementById("randomBtn").addEventListener("click", function () {
+          seedInput.value = Math.floor(Math.random() * 100000);
+          generateRoom();
+        });
+        sizeInput.addEventListener("input", updateCountsLabel);
+
+        generateRoom();
+
+        // Optional camera override for screenshots: ?cam=x,y,z,spinDeg,elevDeg
+        if (params.has("cam")) {
+          var c = params.get("cam").split(",").map(Number);
+          gCamera.position.set(c[0], c[1], c[2]);
+          gCamera.spin = (c[3] || 0) * Math.PI / 180;
+          gCamera.elevation = (c[4] || 0) * Math.PI / 180;
+        }
+
+        window.addEventListener("resize", () => {
+          gl.fFitScreen(1.0, 1.0);
+          gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+        });
+
+        gRenderLoop = new RenderLoop(onRender).start();
+      });
+
+      function updateCountsLabel() {
+        var size = Number(document.getElementById("roomSize").value);
+        var c = dungeonCountsForSize(size);
+        document.getElementById("roomCounts").textContent =
+            c.wallProps + " wall props, " + c.floorProps + " crates/barrels, " +
+            c.rubble + " rubble piles, " + c.lanterns + " lanterns";
+      }
+
+      // (Re)build the dungeon with the size / seed / gates from the panel.
+      function generateRoom() {
+        var size = Number(document.getElementById("roomSize").value) || 16;
+        var seedText = document.getElementById("roomSeed").value.trim();
+        var gates = ["north", "south", "east", "west"].filter(function (g) {
+          return document.getElementById("gate-" + g).checked;
+        });
+
+        // Remove the previous room and its lights
+        if (gDungeon) {
+          var i = gModels.indexOf(gDungeon.root);
+          if (i !== -1) gModels.splice(i, 1);
+        }
+        gRoomLights.forEach(function (l) { gLighting.removeLight(l); });
+
+        gDungeon = new DungeonRoom(gl, {
+          size: size,
+          origin: [0, 0, 0],
+          seed: seedText === "" ? null : Number(seedText),
+          gates: gates,
+          corridors: true      // dead-end tunnels behind the doorways (this page only)
+        });
+
+        // One push renders the whole room: floor -> walls, vault, props.
+        gModels.push(gDungeon.root);
+
+        gRoomLights = gDungeon.lights.slice();
+        gRoomLights.forEach(function (l) { gLighting.addLight(l); });
+
+        // Start in the clear area in the middle of the room
+        gCamera.position.set(0, 1.7, 0);
+        updateCountsLabel();
+        gl.canvas.focus();
+      }
+
+      function updateHUD() {
+        const healthPercent =
+          (gPlayer.health / gPlayer.maxHealth) * 100;
+
+        document.getElementById("healthText").textContent =
+          gPlayer.health + " / " + gPlayer.maxHealth;
+
+        const healthFill = document.getElementById("healthFill");
+
+        healthFill.style.width = healthPercent + "%";
+
+        if (healthPercent > 60) {
+          healthFill.style.background = "#43b65d";
+        } else if (healthPercent > 30) {
+          healthFill.style.background = "orange";
+        } else {
+          healthFill.style.background = "red";
+        }
+      }
+
+      function onRender(dt) {
+        var step = Math.min(dt, 0.05);
+        gPlayer.update(step);
+        gCamera.updateView();
+        if (gDungeon) gDungeon.update(step);   // chains, lanterns, cell gates, skylight
+        gLighting.update(dt);
+
+        gl.fClear();
+        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+        gLighting.apply(gShader, gCamera);
+
+        for (const model of gModels) {
+          gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+        }
+
+        gLighting.renderDebug(gShader);
+
+        updateHUD();
+      }
+    </script>
+  </head>
+  <body>
+    <div id="canvasContainer">
+      <canvas id="glcanvas" tabindex="0"></canvas>
+
+      <div id="hud">
+        <div id="crosshair">+</div>
+
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
+
+          <div id="healthBar">
+            <div id="healthFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="roomPanel">
+        <b>Dungeon room</b><br/>
+        Size: <input id="roomSize" type="number" min="8" max="60" step="1" value="16"/>
+        <span id="roomCounts"></span><br/>
+        Seed: <input id="roomSeed" type="number" placeholder="random"/>
+        <button id="generateBtn">Generate</button>
+        <button id="randomBtn">Random</button><br/>
+        Doorways:
+        <label><input id="gate-north" type="checkbox"/>N</label>
+        <label><input id="gate-south" type="checkbox"/>S</label>
+        <label><input id="gate-east" type="checkbox"/>E</label>
+        <label><input id="gate-west" type="checkbox"/>W</label><br/>
+        <span class="hint">Click the view to look around, WASD to move, Esc to release the mouse.</span>
+      </div>
+    </div>
+  </body>
+</html>
