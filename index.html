@@ -54,6 +54,7 @@
         background: #43b65d;
       }
     </style>
+    <link rel="stylesheet" href="ui.css">
     <script src="textures_util.js"></script>
     <script src="gl.js"></script>
     <script src="math.js"></script>
@@ -75,6 +76,9 @@
     <script src="lighting/lighting_debug.js"></script>
     <script src="lighting/lighting_system.js"></script>
     <script src="lighting/lighting_shaders.js"></script>
+    <!-- Game State & Menu-->
+    <script src="game_state.js"></script>
+    <script src="game_ui.js"></script>
     <script>
       var gl, gRenderLoop, gShader;
       var gModels = [];
@@ -85,6 +89,9 @@
       //var gColorLocation;
       var gLighting;
       var gRevolver;
+
+      var gGameState = new GameStateManager();
+      var gGameUI;
 
       window.addEventListener("load", function () {
         gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
@@ -98,6 +105,8 @@
         gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
 
         gPlayer = new Player(gCamera, gl.canvas);
+
+        gGameUI = new GameUI(gPlayer.canvas);
 
         //gShader = new Shader(gl, environmentVertexShader, environmentFragmentShader);
         gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
@@ -253,19 +262,31 @@
         const oldX = gCamera.position.x;
         const oldZ = gCamera.position.z;
 
-        gPlayer.update(step);
+        if (gGameState.isPlaying()) {
+          gPlayer.update(step);
+        }
+
         const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
         const walking = distanceMoved > 0.0001;
         gCamera.updateView();
       
-        gLighting.update(dt); // Update lighting system
+        if (gGameState.isPlaying()) {
+          gLighting.update(dt); // Update lighting system
+        }
+
         gl.fClear();
         gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
         gLighting.apply(gShader, gCamera); // Upload global lighting properties
 
-        // Update monsters
-        for (const monster of gMonsters) {
-          monster.update(Math.min(dt, 0.05), gPlayer);
+        if (gGameState.isPlaying()) {
+          // Update monsters
+          for (const monster of gMonsters) {
+            monster.update(Math.min(dt, 0.05), gPlayer);
+          }
+          if (gPlayer.health <= 0) {
+            gGameState.die();
+            gGameUI.update();
+          }
         }
 
         for (const model of gModels) {
@@ -274,19 +295,24 @@
 
         gLighting.renderDebug(gShader);
 
-        gRevolver.update(step);
-        gRevolver.animate(step, walking);
+        if (gGameState.isPlaying()) {
+          gRevolver.update(step);
+          gRevolver.animate(step, walking);
+        }
+
         gl.clear(gl.DEPTH_BUFFER_BIT);
 
         gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(),(part) => gLighting.applyMaterial(gShader, part));
 
         updateHUD();
+        gGameUI.updateDamage();
     }
     </script>
   </head>
   <body>
     <div id="canvasContainer">
       <canvas id="glcanvas"></canvas>
+      <div id="damageVignette"></div>
 
       <div id="hud">
         <div id="crosshair">+</div>
@@ -298,6 +324,39 @@
             <div id="healthFill"></div>
           </div>
         </div>
+      </div>
+    </div>
+    <div id="startMenu" class="game-menu">
+      <div class="menu-panel">
+        <h1>Survive the Maze</h1>
+
+        <div class="menu-controls">
+          <h2>Controls</h2>
+          <p><kbd>WASD</kbd><span>Move</span></p>
+          <p><kbd>Mouse</kbd><span>Look around</span></p>
+          <p><kbd>Space</kbd><span>Jump</span></p>
+          <p><kbd>Left Click</kbd><span>Fire</span></p>
+          <p><kbd>Esc</kbd><span>Pause</span></p>
+        </div>
+
+        <button id="startButton">Start Game</button>
+      </div>
+    </div>
+    <div id="pauseMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>Game Paused</h1>
+
+        <button id="resumeButton">Resume</button>
+        <button id="settingsButton">Settings</button>
+        <button id="restartButton">Restart</button>
+      </div>
+    </div>
+    <div id="deathMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>You Died</h1>
+
+        <button id="retryButton">Try Again</button>
+        <button id="mainMenuButton">Main Menu</button>
       </div>
     </div>
   </body>

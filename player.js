@@ -59,6 +59,11 @@ class Player {
 
     document.addEventListener("pointerlockchange", () => {
       this.keys = {};
+      if (document.pointerLockElement === this.canvas) {
+        gGameState.resume();
+      } else {
+        gGameState.pause();
+      }
     });
 
     document.addEventListener("mousemove", (e) => {

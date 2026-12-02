@@ -1,0 +1,117 @@
+.game-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: rgba(0, 0, 0, 0.65);
+  font-family: Arial, sans-serif;
+  color: white;
+}
+
+.game-menu.hidden {
+  display: none;
+}
+
+.menu-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 280px;
+  text-align: center;
+}
+
+.menu-panel h1 {
+  margin: 0 0 20px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+}
+
+.menu-panel button {
+  padding: 12px;
+  background: #252525;
+  color: white;
+  border: 1px solid #666;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.menu-panel button:hover:not(:disabled) {
+  background: #444;
+}
+
+.menu-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu-controls {
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.menu-controls h2 {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: #aaa;
+  margin-bottom: 20px;
+}
+
+.menu-controls p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0;
+  font-size: 14px;
+  color: #ccc;
+}
+
+.menu-controls kbd {
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: #eee;
+}
+
+#deathMenu h1 {
+  color: #c04444;
+}
+
+#damageVignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+
+  background: radial-gradient(
+    ellipse at center,
+    transparent 35%,
+    rgba(160, 0, 0, 0.25) 65%,
+    rgba(200, 0, 0, 0.85) 100%
+  );
+}
+
+#damageVignette.active {
+  animation: damageFlash 0.45s ease-out;
+}
+
+@keyframes damageFlash {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
