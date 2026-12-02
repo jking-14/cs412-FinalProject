@@ -34,17 +34,19 @@ class Revolver {
     createModel(gl) {
         const steel = new Material("steel").setDiffuse(0.45).setSpecularColor(0.9, 0.95, 1.0).setSpecularStrength(1.5).setShininess(96);
         const darkSteel = new Material("dark steel").setDiffuse(0.5).setSpecularStrength(0.8).setShininess(48);
-        const wood = new Material("wood).setDiffuse(0.9).setSpecularStength(0.12).setShininess(12);
+        const wood = new Material("wood").setDiffuse(0.9).setSpecularStrength(0.12).setShininess(12);
 
-        const root = Primitives.Cube.creatModel(gl).setScale(0.09, 0.12, 0.20).setColor(0.28, 0.30, 0.33).setMaterial(darkSteel);
+        const root = Primitives.Cube.createModel(gl).setScale(0.09, 0.12, 0.20).setColor(0.28, 0.30, 0.33).setMaterial(darkSteel);
 
         root.transform.setName("revolver").enableJointFrames();
 
         const barrel = Primitives.Cylinder.createModel(gl, 0.035, 0.035, 0.32, 32, 0, 0, 0).setRotation(90, 0, 0).setPosition(0, 0.045, -0.23).setColor(0.65, 0.68, 0.72).setMaterial(steel);
 
+        root.addChild(barrel);
+
         const cylinder = Primitives.Cylinder.createModel(gl, 0.065, 0.065, 0.13, 32, 0, 0, 0).setRotation(90, 0, 0).setPosition(0, 0.025, -0.015).setColor(0.55, 0.58, 0.62).setMaterial(steel);
 
-        root.addChild(cyclinder);
+        root.addChild(cylinder);
 
         const grip = Primitives.Cube.createModel(gl).setScale(0.085, 0.19, 0.10).setPosition(0, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.32, 0.17, 0.08).setMaterial(wood);
 
