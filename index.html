@@ -84,6 +84,7 @@
       var gCamera, gPlayer;
       //var gColorLocation;
       var gLighting;
+      var gRevolver;
 
       window.addEventListener("load", function () {
         gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
@@ -198,6 +199,9 @@
         const person = new Person(gl);
         gModels.push(person);
 
+        gRevolver = new Revolver();
+        gRevolver.createModel(gl);
+
         window.addEventListener("resize", () => {
           gl.fFitScreen(0.95, 0.9);
           gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
@@ -246,6 +250,11 @@
         }
 
         gLighting.renderDebug(gShader);
+
+        gRevolver.update(step);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+
+        gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(),(part) => gLighting.applyMaterial(gShader, part));
 
         updateHUD();
     }
