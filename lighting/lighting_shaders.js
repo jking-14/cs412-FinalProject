@@ -75,6 +75,11 @@ uniform bool uFlatShading;
 uniform bool uUseTexture;
 uniform sampler2D uMainTex;
 
+// Bump mapping (optional, used by the brick walls in wall.js)
+uniform bool uUseBumpMap;
+uniform sampler2D uBumpMap;     // grayscale height map, white = raised
+uniform float uBumpStrength;    // how steep the bumps look
+
 // Light properties
 struct Light {
     int type;
@@ -127,6 +132,51 @@ vec3 getBaseColor() {
     }
 
     return baseColor;
+}
+
+
+// Bump mapping: tilt the normal N using the slope of the height map.
+//
+// 1) We need to know which world direction "+u" and "+v" of the texture
+//    point along on this surface (the tangent T and bitangent B). Our meshes
+//    don't store tangents, so we get them from screen-space derivatives:
+//    dFdx/dFdy tell us how the world position and the UV change between
+//    neighbouring pixels, and solving those two equations gives T and B
+//    (the "cotangent frame" method). This works for any mesh with UVs.
+// 2) The height map's slope along u and v is found with central differences
+//    (sample one texel left/right and down/up).
+// 3) A surface that rises along +u should have its normal tilted toward -u,
+//    so the tangent-space normal is (-dH/du, -dH/dv, 1). The TBN matrix turns
+//    that back into world space.
+vec3 applyBumpMap(vec3 N) {
+    vec3 dp1 = dFdx(vWorldPosition);
+    vec3 dp2 = dFdy(vWorldPosition);
+    vec2 duv1 = dFdx(vTexCoord);
+    vec2 duv2 = dFdy(vTexCoord);
+
+    vec3 dp2perp = cross(dp2, N);
+    vec3 dp1perp = cross(N, dp1);
+    vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+
+    // Degenerate UVs (or a mesh without UVs): leave the normal alone
+    if (dot(T, T) < 1e-12 || dot(B, B) < 1e-12) {
+        return N;
+    }
+    mat3 TBN = mat3(normalize(T), normalize(B), N);
+
+    // Central differences, 1.5 texels apart for a slightly smoother result
+    vec2 texel = 1.5 / vec2(textureSize(uBumpMap, 0));
+    float hL = texture(uBumpMap, vTexCoord - vec2(texel.x, 0.0)).r;
+    float hR = texture(uBumpMap, vTexCoord + vec2(texel.x, 0.0)).r;
+    float hD = texture(uBumpMap, vTexCoord - vec2(0.0, texel.y)).r;
+    float hU = texture(uBumpMap, vTexCoord + vec2(0.0, texel.y)).r;
+
+    float dHdu = (hR - hL) * uBumpStrength;
+    float dHdv = (hU - hD) * uBumpStrength;
+
+    vec3 bumpedTangentNormal = normalize(vec3(-dHdu, -dHdv, 1.0));
+    return normalize(TBN * bumpedTangentNormal);
 }
 
 
@@ -318,6 +368,11 @@ void main() {
     vec3 N = uFlatShading
         ? faceNormal
         : normalize(vNormal);
+
+    // Perturb the normal with the bump map (smooth shading only)
+    if (uUseBumpMap && !uFlatShading) {
+        N = applyBumpMap(N);
+    }
 
     // Viewing direction
     vec3 V = normalize(uCameraPosition - vWorldPosition);
