@@ -18,6 +18,11 @@ class LightingSystem {
         // Cache shader uniform locations
         this.uniformCache = new Map();
 
+        // Atmospheric fog
+        this.fogEnabled = false;
+        this.fogColor = new Vector3(0.03, 0.04, 0.07);
+        this.fogDensity = 0.03;
+
         // Default white texture for untextured models
         const canvas = document.createElement("canvas");
         canvas.width = 1;
@@ -74,6 +79,21 @@ class LightingSystem {
 
     setAmbientIntensity(value) {
         this.ambientIntensity = value;
+        return this;
+    }
+
+    setFogEnabled(enabled) {
+        this.fogEnabled = enabled;
+        return this;
+    }
+
+    setFogColor(r, g, b) {
+        this.fogColor.set(r, g, b);
+        return this;
+    }
+
+    setFogDensity(density) {
+        this.fogDensity = Math.max(0, density);
         return this;
     }
 
@@ -222,6 +242,11 @@ class LightingSystem {
             "uLightingEnabled",
             this.enabled ? 1 : 0
         );
+
+        // Atmospheric fog uniforms
+        this.setUniformInt(program, "uFogEnabled", this.fogEnabled ? 1 : 0);
+        this.setUniformVec3(program, "uFogColor", this.fogColor);
+        this.setUniformFloat(program, "uFogDensity", this.fogDensity);
 
         this.setUniformVec3(
             program,

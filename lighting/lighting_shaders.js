@@ -49,6 +49,11 @@ uniform vec3 uAmbientColor;
 uniform float uAmbientIntensity;
 uniform vec3 uCameraPosition;
 
+// Atmospheric fog
+uniform bool uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+
 // Material properties
 uniform vec3 uColor;
 uniform float uDiffuseCoeff;
@@ -205,13 +210,28 @@ vec3 calculateLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
         spotFactor;
 }
 
+vec3 applyFog(vec3 color) {
+    if (!uFogEnabled) {
+        return color;
+    }
+
+    float fogDistance = length(uCameraPosition - vWorldPosition);
+
+    float density = fogDistance * uFogDensity;
+
+    float fogFactor = 1.0 - exp(-density * density);
+
+    fogFactor = clamp(fogFactor, 0.0, 1.0);
+
+    return mix(color, uFogColor, fogFactor);
+}
 
 void main() {
     vec3 baseColor = getBaseColor();
 
     // Allow lighting to be disabled
     if (!uLightingEnabled) {
-        fragColor = vec4(baseColor, 1.0);
+        fragColor = vec4(applyFog(baseColor), 1.0);
         return;
     }
 
@@ -252,6 +272,6 @@ void main() {
     result += uEmissive;
 
     // Final fragment color
-    fragColor = vec4(result, 1.0);
+    fragColor = vec4(applyFog(result), 1.0);
 }
 `;
