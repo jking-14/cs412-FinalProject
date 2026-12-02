@@ -7,6 +7,14 @@ class Player {
     this.sensitivity = 0.002;
     this.keys = {};
 
+    // jump physics
+    this.eyeHeight = 1.7;
+    this.groundY = 0.0;
+    this.jumpSpeed = 6.0;
+    this.gravity = 20.0;
+    this.verticalVelocity = 0.0;
+    this.isGrounded = true;
+
     // Player health
     this.maxHealth = 100;
     this.health = this.maxHealth;
@@ -36,6 +44,9 @@ class Player {
 
     document.addEventListener("keydown", (e) => {
       this.keys[e.code] = true;
+      if (e.code == "Space" && document.pointerLockElement == this.canvas) {
+        e.preventDefault();
+      }
     });
 
     document.addEventListener("keyup", (e) => {
@@ -95,6 +106,12 @@ class Player {
       movement.z -= right.z;
     }
 
+    if (this.keys["Space"] && this.isGrounded) {
+        this.verticalVelocity = this.jumpSpeed;
+        this.isGrounded = false;
+    }
+    this.updateJump(dt);
+
     if (movement.magnitude() > 0) {
       movement.normalize();
 
@@ -113,14 +130,29 @@ class Player {
     }
   }
 
+  updateJump(dt) {
+    if (this.isGrounded) { return; }
+
+    this.camera.position.y += this.verticalVelocity * dt - 0.5 * this.gravity * dt * dt;
+    this.verticalVelocity -= this.gravity * dt;
+
+    const groundEyeY = this.groundY + this.eyeHeight;
+
+    if (this.camera.position.y <= groundEyeY) {
+        this.camera.position.y = groundEyeY;
+        this.verticalVelocity = 0;
+        this.isGrounded = true;
+    }
+  }
+
   // Gets hitbox position based off camera position
   getHitbox(position = this.camera.position) {
     return {
       minX: position.x - this.hbWidth / 2,
       maxX: position.x + this.hbWidth / 2,
 
-      minY: position.y - 1.7,
-      maxY: position.y - 1.7 + this.hbHeight,
+      minY: position.y - this.eyeHeight,
+      maxY: position.y - this.eyeHeight + this.hbHeight,
 
       minZ: position.z - this.hbDepth / 2,
       maxZ: position.z + this.hbDepth / 2
