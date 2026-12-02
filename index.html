@@ -233,8 +233,15 @@
 
     function onRender(dt) {
         var step = Math.min(dt, 0.05);
+        //recording steps for gun sway and bob
+        const oldX = gCamera.position.x;
+        const oldZ = gCamera.position.z;
+
         gPlayer.update(step);
+        const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
+        const walking = distanceMoved > 0.0001;
         gCamera.updateView();
+      
         gLighting.update(dt); // Update lighting system
         gl.fClear();
         gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
@@ -252,6 +259,7 @@
         gLighting.renderDebug(gShader);
 
         gRevolver.update(step);
+        gRevolver.animate(step, walking);
         gl.clear(gl.DEPTH_BUFFER_BIT);
 
         gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(),(part) => gLighting.applyMaterial(gShader, part));
