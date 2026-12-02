@@ -56,7 +56,8 @@ class Revolver {
 
         root.addChild(sight);
 
-        root.setPosition(0, 0, -1.0);
+        root.setPosition(0.30, -0.20, -1.0);
+        root.setRotation(5, 20, 10);
 
         this.model = root;
 
