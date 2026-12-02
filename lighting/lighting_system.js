@@ -23,6 +23,13 @@ class LightingSystem {
         this.fogColor = new Vector3(0.03, 0.04, 0.07);
         this.fogDensity = 0.03;
 
+        // Ground fog
+        this.groundFogEnabled = false;
+        this.groundFogColor = new Vector3(0.20, 0.23, 0.27);
+        this.groundFogDensity = 0.35;
+        this.groundFogHeight = 0.5;
+        this.groundFogBase = 0.0;
+
         // Default white texture for untextured models
         const canvas = document.createElement("canvas");
         canvas.width = 1;
@@ -94,6 +101,31 @@ class LightingSystem {
 
     setFogDensity(density) {
         this.fogDensity = Math.max(0, density);
+        return this;
+    }
+
+    setGroundFogEnabled(enabled) {
+        this.groundFogEnabled = enabled;
+        return this;
+    }
+
+    setGroundFogColor(r, g, b) {
+        this.groundFogColor.set(r, g, b);
+        return this;
+    }
+
+    setGroundFogDensity(density) {
+        this.groundFogDensity = Math.max(0, density);
+        return this;
+    }
+
+    setGroundFogHeight(height) {
+        this.groundFogHeight = Math.max(0.001, height);
+        return this;
+    }
+
+    setGroundFogBase(height) {
+        this.groundFogBase = height;
         return this;
     }
 
@@ -244,9 +276,53 @@ class LightingSystem {
         );
 
         // Atmospheric fog uniforms
-        this.setUniformInt(program, "uFogEnabled", this.fogEnabled ? 1 : 0);
-        this.setUniformVec3(program, "uFogColor", this.fogColor);
-        this.setUniformFloat(program, "uFogDensity", this.fogDensity);
+        this.setUniformInt(
+            program, 
+            "uFogEnabled", 
+            this.fogEnabled ? 1 : 0
+        );
+
+        this.setUniformVec3(
+            program, 
+            "uFogColor", 
+            this.fogColor
+        );
+        this.setUniformFloat(
+            program, 
+            "uFogDensity", 
+            this.fogDensity
+        );
+
+        // Ground fog uniforms
+        this.setUniformInt(
+            program,
+            "uGroundFogEnabled",
+            this.groundFogEnabled ? 1 : 0
+        );
+
+        this.setUniformVec3(
+            program,
+            "uGroundFogColor",
+            this.groundFogColor
+        );
+
+        this.setUniformFloat(
+            program,
+            "uGroundFogDensity",
+            this.groundFogDensity
+        );
+
+        this.setUniformFloat(
+            program,
+            "uGroundFogHeight",
+            this.groundFogHeight
+        );
+
+        this.setUniformFloat(
+            program,
+            "uGroundFogBase",
+            this.groundFogBase
+        );
 
         this.setUniformVec3(
             program,
