@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <title>CS 412/512 Final Project - Level Maker Test</title>
+    <!--
+      Generates a maze with LevelMaker.js (Prim's algorithm) using only wall
+      rooms and graveyard rooms, and lets you walk it or fly over it.
+
+      The brick textures are loaded from files, so serve this folder over http:
+          cd cs412-FinalProject
+          python -m http.server 8000
+      then open http://localhost:8000/levelMakerTest.html
+      (VS Code's Live Server works too.)
+
+      Controls: click the view to grab the mouse, Esc to let go.
+        WASD   move            mouse  look
+        F      toggle walk / fly mode
+        Space  fly up          C      fly down        Shift  fly faster
+        T      jump to a top-down view of the whole maze (switches to fly)
+
+      URL options: levelMakerTest.html?blocks=11&blockSize=12&view=top
+    -->
+    <style>
+      body { margin: 0; background: #05060a; overflow: hidden; }
+      #canvasContainer { position: relative; width: fit-content; }
+      #glcanvas { display: block; }
+
+      #hud {
+        position: absolute; inset: 0; pointer-events: none;
+        font-family: Arial, sans-serif; color: white;
+      }
+      #crosshair {
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%); font-size: 28px;
+      }
+      #healthHUD {
+        position: absolute; bottom: 20px; left: 20px; padding: 12px;
+        background: rgba(0, 0, 0, 0.6); border-radius: 5px;
+      }
+      #healthBar { width: 200px; height: 15px; background: #444; margin-top: 8px; }
+      #healthFill { width: 100%; height: 100%; background: #43b65d; }
+
+      #mapPanel {
+        position: absolute; bottom: 20px; right: 20px; padding: 8px;
+        background: rgba(0, 0, 0, 0.6); border-radius: 5px;
+        font-size: 12px; color: #ccc; text-align: center;
+      }
+      #minimap { display: block; image-rendering: pixelated; margin-top: 4px; }
+
+      #panel {
+        position: absolute; top: 12px; left: 12px; padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.65); border-radius: 5px;
+        font-family: Arial, sans-serif; font-size: 13px; color: #ddd;
+        line-height: 1.7;
+      }
+      #panel input[type="number"] { width: 60px; }
+      #panel .hint { color: #999; font-size: 12px; }
+      #modeText { color: #9fd3ff; font-weight: bold; }
+    </style>
+    <script src="textures_util.js"></script>
+    <script src="gl.js"></script>
+    <script src="math.js"></script>
+    <script src="shaders.js"></script>
+    <script src="render_loop.js"></script>
+    <script src="transform.js"></script>
+    <script src="material.js"></script>
+    <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="camera.js"></script>
+    <script src="player.js"></script>
+    <script src="environment.js"></script>
+    <!-- Lighting system -->
+    <script src="lighting/light.js"></script>
+    <script src="lighting/lighting_debug.js"></script>
+    <script src="lighting/lighting_system.js"></script>
+    <script src="lighting/lighting_shaders.js"></script>
+    <!-- Rooms and the level maker -->
+    <script src="graveyard/GraveyardConfig.js"></script>
+    <script src="graveyard/GraveyardHelpers.js"></script>
+    <script src="graveyard/GraveyardKit.js"></script>
+    <script src="graveyard/SpookyTree.js"></script>
+    <script src="graveyard/Gravestone.js"></script>
+    <script src="graveyard/SpikedFence.js"></script>
+    <script src="graveyard/GraveyardRoom.js"></script>
+    <script src="wall.js"></script>
+    <script src="Rooms.js"></script>
+    <script src="LevelBlock.js"></script>
+    <script src="LevelMaker.js"></script>
+    <script>
+      var gl, gRenderLoop, gShader;
+      var gModels = [];        // things outside the maze (the ground)
+      var gMonsters = [];      // Player.checkCollision reads this
+
+      var gCamera, gPlayer;
+      var gLighting, gMoon;
+      var gLevel = null;
+
+      var gFlyMode = false;
+      var FLY_SPEED = 15;
+      var WALK_HEIGHT = 1.7;
+      var WALL_HEIGHT = 6;
+      var FAR_PLANE = 800;     // far enough to see a big maze from above
+
+      // Point lights are limited (16 in the shader), so each frame only the
+      // will-o'-wisps closest to the camera are switched on.
+      var MAX_WISPS = 12;
+
+      // In walk mode rooms further away than this aren't drawn (you can't
+      // see past the walls anyway). Fly mode draws everything.
+      var WALK_DRAW_DISTANCE = 30;
+
+      var params = new URLSearchParams(window.location.search);
+
+      window.addEventListener("load", function () {
+        gl = GLInstance("glcanvas").fFitScreen(1.0, 1.0).fClear();
+        gl.clearColor(0.03, 0.04, 0.07, 1.0);
+
+        gCamera = new Camera();
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height, FAR_PLANE);
+
+        // Same movement controls as index.html / graveyardscene.html
+        gPlayer = new Player(gCamera, gl.canvas);
+
+        // Walls, fences, trees and gravestones block the player.
+        var baseCheck = gPlayer.checkCollision.bind(gPlayer);
+        gPlayer.checkCollision = function (position) {
+          if (baseCheck(position)) return true;
+          return gLevel !== null && gLevel.collidesWithBox(gPlayer.getHitbox(position));
+        };
+
+        // In fly mode the normal walk update is swapped for flyUpdate().
+        var walkUpdate = gPlayer.update.bind(gPlayer);
+        gPlayer.update = function (dt) {
+          if (gFlyMode) flyUpdate(dt); else walkUpdate(dt);
+        };
+
+        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+
+        // Night-time lighting
+        gLighting = new LightingSystem(gl);
+        gLighting
+            .setEnabled(true)
+            .setAmbientColor(0.55, 0.6, 1.0)
+            .setAmbientIntensity(0.3)
+            .setDebugMode(false);
+
+        gMoon = new Light(LightType.DIRECTIONAL)
+            .setDirection(-0.5, -0.8, -0.45)   // lower moon so wall faces catch light
+            .setColor(0.65, 0.72, 1.0)
+            .setIntensity(1.0);
+
+        // Ground under / around the maze
+        var outside = Environment.createFloor(gl, 1000);
+        outside.setPosition(0, -0.02, 0).setColor(0.08, 0.09, 0.08);
+        outside.material.setSpecularStrength(0.0);
+        gModels.push(outside);
+
+        // UI
+        if (params.has("blocks")) document.getElementById("numBlocks").value = params.get("blocks");
+        if (params.has("blockSize")) document.getElementById("blockSize").value = params.get("blockSize");
+        document.getElementById("generateBtn").addEventListener("click", generateLevel);
+        document.getElementById("flyBtn").addEventListener("click", function () { setFlyMode(!gFlyMode); });
+        document.getElementById("topBtn").addEventListener("click", topView);
+
+        document.addEventListener("keydown", function (e) {
+          if (e.target.tagName === "INPUT") return;
+          if (e.code === "KeyF") setFlyMode(!gFlyMode);
+          if (e.code === "KeyT") topView();
+          if (e.code === "Space") e.preventDefault();   // don't scroll the page
+        });
+
+        generateLevel();
+        if (params.get("view") === "top") topView();
+
+        window.addEventListener("resize", function () {
+          gl.fFitScreen(1.0, 1.0);
+          gCamera.updateProjection(gl.canvas.width / gl.canvas.height, FAR_PLANE);
+        });
+
+        gRenderLoop = new RenderLoop(onRender).start();
+      });
+
+      // ---------------------------------------------------------------------
+      // Level generation
+      // ---------------------------------------------------------------------
+      function generateLevel() {
+        var numBlocks = Math.max(3, Number(document.getElementById("numBlocks").value) || 9);
+        var blockSize = Math.max(8, Number(document.getElementById("blockSize").value) || 12);
+
+        // 1) Prim's algorithm decides which blocks are walls and which are
+        //    graveyards (RoomType.GRAVEYARD is the only open room type here).
+        var grid = primsLevelMaker(numBlocks, "easy", gl, [RoomType.GRAVEYARD]);
+
+        // 2) Build the geometry for every block.
+        gLevel = buildLevel(grid, gl, {
+          blockSize: blockSize,
+          wallHeight: WALL_HEIGHT
+        });
+
+        // Start in the middle of a random graveyard
+        var open = gLevel.openBlocks();
+        var start = open[Math.floor(Math.random() * open.length)];
+        var c = gLevel.blockCenter(start.row, start.col);
+        gCamera.position.set(c[0], WALK_HEIGHT, c[2]);
+        gCamera.elevation = 0;
+        setFlyMode(false);
+
+        var walls = gLevel.rooms.filter(function (r) { return r.isWall; }).length;
+        document.getElementById("stats").textContent =
+            gLevel.rows + "x" + gLevel.cols + " blocks: " + walls + " walls, " +
+            (gLevel.rooms.length - walls) + " graveyards";
+
+        drawMinimapBase();
+        gl.canvas.focus();
+      }
+
+      // ---------------------------------------------------------------------
+      // Walk / fly
+      // ---------------------------------------------------------------------
+      function setFlyMode(on) {
+        gFlyMode = on;
+        if (!on && gLevel) {
+          // Landing: put the player back on the ground. If we'd land inside
+          // a wall (or a tree), move to the middle of the nearest graveyard.
+          gCamera.position.y = WALK_HEIGHT;
+          if (gPlayer.checkCollision(gCamera.position)) {
+            var c = nearestOpenBlockCenter(gCamera.position.x, gCamera.position.z);
+            gCamera.position.set(c[0], WALK_HEIGHT, c[2]);
+          }
+        }
+        document.getElementById("modeText").textContent = on ? "FLY" : "WALK";
+        document.getElementById("flyBtn").textContent = on ? "Land (F)" : "Fly (F)";
+      }
+
+      function nearestOpenBlockCenter(x, z) {
+        var best = null, bestD = Infinity;
+        gLevel.openBlocks().forEach(function (b) {
+          var c = gLevel.blockCenter(b.row, b.col);
+          var d = (c[0] - x) * (c[0] - x) + (c[2] - z) * (c[2] - z);
+          if (d < bestD) { bestD = d; best = c; }
+        });
+        return best;
+      }
+
+      // Hover high over the middle of the maze looking straight down.
+      function topView() {
+        if (!gLevel) return;
+        setFlyMode(true);
+        var span = Math.max(gLevel.rows, gLevel.cols) * gLevel.blockSize;
+        gCamera.position.set(0, span * 0.75 + 10, 0);
+        gCamera.spin = 0;
+        gCamera.elevation = -89 * Math.PI / 180;
+      }
+
+      // Free flight: W/S move where the camera points (including up/down),
+      // A/D strafe, Space/C go straight up/down. No collisions.
+      function flyUpdate(dt) {
+        if (document.pointerLockElement !== gl.canvas) return;
+        var k = gPlayer.keys;
+        var front = gCamera.getFront();
+        var right = gCamera.getRight();
+        var move = new Vector3();
+
+        if (k["KeyW"]) { move.x += front.x; move.y += front.y; move.z += front.z; }
+        if (k["KeyS"]) { move.x -= front.x; move.y -= front.y; move.z -= front.z; }
+        if (k["KeyD"]) { move.x += right.x; move.z += right.z; }
+        if (k["KeyA"]) { move.x -= right.x; move.z -= right.z; }
+        if (k["Space"]) move.y += 1;
+        if (k["KeyC"]) move.y -= 1;
+
+        if (move.magnitude() > 0) {
+          move.normalize();
+          var speed = FLY_SPEED * (k["ShiftLeft"] || k["ShiftRight"] ? 3 : 1);
+          gCamera.position.x += move.x * speed * dt;
+          gCamera.position.y = Math.max(0.5, gCamera.position.y + move.y * speed * dt);
+          gCamera.position.z += move.z * speed * dt;
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // Minimap: one pixel-square per block, drawn from the level grid. This
+      // is the quickest way to check the maze the level maker produced.
+      // ---------------------------------------------------------------------
+      var gMapBase = null;
+      var MAP_CELL = 8;
+
+      function drawMinimapBase() {
+        var map = document.getElementById("minimap");
+        map.width = gLevel.cols * MAP_CELL;
+        map.height = gLevel.rows * MAP_CELL;
+        var ctx = map.getContext("2d");
+        for (var r = 0; r < gLevel.rows; r++) {
+          for (var c = 0; c < gLevel.cols; c++) {
+            ctx.fillStyle = gLevel.grid[r][c].room.isWall ? "#6b4d3a" : "#2f5a32";
+            ctx.fillRect(c * MAP_CELL, r * MAP_CELL, MAP_CELL, MAP_CELL);
+          }
+        }
+        gMapBase = ctx.getImageData(0, 0, map.width, map.height);
+      }
+
+      function drawMinimapPlayer() {
+        if (!gMapBase) return;
+        var map = document.getElementById("minimap");
+        var ctx = map.getContext("2d");
+        ctx.putImageData(gMapBase, 0, 0);
+        var s = MAP_CELL / gLevel.blockSize;
+        var px = (gCamera.position.x / gLevel.blockSize + gLevel.cols / 2) * MAP_CELL;
+        var pz = (gCamera.position.z / gLevel.blockSize + gLevel.rows / 2) * MAP_CELL;
+        var f = gCamera.getFlatFront();
+        ctx.strokeStyle = "#ffef7a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, pz);
+        ctx.lineTo(px + f.x * MAP_CELL * 1.2, pz + f.z * MAP_CELL * 1.2);
+        ctx.stroke();
+        ctx.fillStyle = gFlyMode ? "#9fd3ff" : "#ffef7a";
+        ctx.beginPath();
+        ctx.arc(px, pz, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ---------------------------------------------------------------------
+      // Rendering
+      // ---------------------------------------------------------------------
+
+      // Moon + the closest wisps, re-picked every frame.
+      function updateLights() {
+        gLighting.clearLights();
+        gLighting.addLight(gMoon);
+        var p = gCamera.position;
+        var nearest = gLevel.lights.slice().sort(function (a, b) {
+          return dist2(a.position, p) - dist2(b.position, p);
+        });
+        for (var i = 0; i < Math.min(MAX_WISPS, nearest.length); i++) {
+          gLighting.addLight(nearest[i]);
+        }
+      }
+
+      function dist2(a, b) {
+        var dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        return dx * dx + dy * dy + dz * dz;
+      }
+
+      // Skip rooms that are too far away or completely behind the camera
+      // (walk mode only). Each graveyard is hundreds of parts, so this keeps
+      // the frame rate up in big mazes.
+      function roomVisible(room, front) {
+        if (gFlyMode) return true;
+        var dx = room.origin[0] - gCamera.position.x;
+        var dz = room.origin[2] - gCamera.position.z;
+        var d = Math.sqrt(dx * dx + dz * dz);
+        var radius = room.size * 0.75;
+        if (d - radius > WALK_DRAW_DISTANCE) return false;
+        return dx * front.x + dz * front.z > -radius;
+      }
+
+      function updateHUD() {
+        var healthPercent = (gPlayer.health / gPlayer.maxHealth) * 100;
+        document.getElementById("healthText").textContent =
+          gPlayer.health + " / " + gPlayer.maxHealth;
+        var healthFill = document.getElementById("healthFill");
+        healthFill.style.width = healthPercent + "%";
+        healthFill.style.background =
+          healthPercent > 60 ? "#43b65d" : healthPercent > 30 ? "orange" : "red";
+        document.getElementById("fps").textContent = gRenderLoop ? gRenderLoop.fps : 0;
+      }
+
+      function onRender(dt) {
+        var step = Math.min(dt, 0.05);
+        gPlayer.update(step);
+        gCamera.updateView();
+        gLighting.update(dt);
+        gLevel.update(step);                 // tree sway + wisps
+        updateLights();
+
+        gl.fClear();
+        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+        gLighting.apply(gShader, gCamera);
+
+        var applyMaterial = function (part) { gLighting.applyMaterial(gShader, part); };
+        for (var i = 0; i < gModels.length; i++) {
+          gShader.renderModel(gModels[i], null, applyMaterial);
+        }
+
+        var front = gCamera.getFlatFront();
+        for (var r = 0; r < gLevel.rooms.length; r++) {
+          var room = gLevel.rooms[r];
+          if (room.root && roomVisible(room, front)) {
+            gShader.renderModel(room.root, null, applyMaterial);
+          }
+        }
+
+        updateHUD();
+        drawMinimapPlayer();
+      }
+    </script>
+  </head>
+  <body>
+    <div id="canvasContainer">
+      <canvas id="glcanvas" tabindex="0"></canvas>
+
+      <div id="hud">
+        <div id="crosshair">+</div>
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
+          <div id="healthBar"><div id="healthFill"></div></div>
+        </div>
+        <div id="mapPanel">
+          Maze map
+          <canvas id="minimap"></canvas>
+        </div>
+      </div>
+
+      <div id="panel">
+        <b>Level maker test</b> &nbsp; mode: <span id="modeText">WALK</span>
+        &nbsp; <span class="hint"><span id="fps">0</span> fps</span><br/>
+        Blocks: <input id="numBlocks" type="number" min="3" max="31" step="2" value="9"/>
+        Block size: <input id="blockSize" type="number" min="8" max="30" step="1" value="12"/><br/>
+        <button id="generateBtn">Generate maze</button><br/>
+        <button id="flyBtn">Fly (F)</button>
+        <button id="topBtn">Top view (T)</button>
+        <span id="stats"></span><br/>
+        <span class="hint">Click the view to look around, Esc to release the mouse.<br/>
+        WASD move &middot; F walk/fly &middot; fly: Space up, C down, Shift faster &middot; T top view</span>
+      </div>
+    </div>
+  </body>
+</html>

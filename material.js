@@ -9,6 +9,12 @@ class Material {
         this.emissive = new Vector3(0, 0, 0);
         this.flatShading = false;
         this.texture = null;
+
+        // Optional bump map (a grayscale HEIGHT map, white = raised).
+        // The lighting shader reads it on texture unit 1 and tilts the
+        // surface normal using the slope of the height map. See wall.js.
+        this.bumpMap = null;
+        this.bumpStrength = 1.0;
     }
 
     setDiffuse(value) {
@@ -46,6 +52,14 @@ class Material {
         return this;
     }
 
+    // texture: a WebGL texture holding the height map
+    // strength: how steep the bumps look (0 = flat)
+    setBumpMap(texture, strength = this.bumpStrength) {
+        this.bumpMap = texture;
+        this.bumpStrength = strength;
+        return this;
+    }
+
     copy(other) {
         this.diffuseCoeff = other.diffuseCoeff;
         this.specularColor.copy(other.specularColor);
@@ -54,6 +68,8 @@ class Material {
         this.emissive.copy(other.emissive);
         this.flatShading = other.flatShading;
         this.texture = other.texture;
+        this.bumpMap = other.bumpMap;
+        this.bumpStrength = other.bumpStrength;
         return this;
     }
     
