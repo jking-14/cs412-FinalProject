@@ -142,13 +142,27 @@
         gLighting
             .setEnabled(true)
             .setAmbientColor(0.55, 0.6, 1.0)
-            .setAmbientIntensity(0.3)
+            .setAmbientIntensity(0.08)
             .setDebugMode(false);
 
         gMoon = new Light(LightType.DIRECTIONAL)
             .setDirection(-0.5, -0.8, -0.45)   // lower moon so wall faces catch light
             .setColor(0.65, 0.72, 1.0)
-            .setIntensity(1.0);
+            .setIntensity(0.35);
+
+        // Atmospheric fog
+        gLighting
+            .setFogEnabled(true)
+            .setFogColor(0.03, 0.04, 0.07)
+            .setFogDensity(0.08);
+
+        // Low-level ground fog
+        gLighting
+            .setGroundFogEnabled(true)
+            .setGroundFogColor(0.20, 0.23, 0.27)
+            .setGroundFogDensity(1.5)
+            .setGroundFogHeight(0.7)
+            .setGroundFogBase(0.0);
 
         // Ground under / around the maze
         var outside = Environment.createFloor(gl, 1000);
