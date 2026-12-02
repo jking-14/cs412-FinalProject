@@ -77,8 +77,8 @@ class SpookyTree {
 
         // Each tree gets its own eye material so the glow can flicker
         // independently of the other trees.
-        this.eyeMaterial = new Material("gy_eye").setSpecularStrength(0.8).setShininess(40)
-            .setEmissive(1.0, 0.05, 0.02);
+        this.eyeMaterial = new Material("gy_eye").setSpecularStrength(0.0).setShininess(40)
+            .setEmissive(2.0, 0, 0.0);
 
         // ---- trunk (ROOT of the tree) -------------------------------------
         // Joint at the base of the trunk on the ground.
