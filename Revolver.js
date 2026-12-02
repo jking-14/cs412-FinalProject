@@ -4,6 +4,18 @@ class Revolver {
         this.timer = 0;
         this.active = false;
         this.model = null;
+        
+        this.baseX = 0.30;
+        this.baseY = -0.20;
+        this.baseZ = -1.0;
+
+        this.basePitch = 5;
+        this.baseYaw = 20;
+        this.baseRoll = 10;
+
+        this.idleTime = 0;
+        this.walkTime = 0;
+        this.walkBlend = 0;
     }
 
     update(dt) {
@@ -13,6 +25,34 @@ class Revolver {
         }
 
         this.active = false;
+    }
+
+    animate(dt, walking) {
+        if (!this.model) return;
+
+        this.idleTime += dt;
+
+        const target = walking ? 1 : 0;
+
+        this.walkBlend += (target - this.walkBlend) * (1 - Math.exp(-8 * dt));
+
+        this.walkTime += dt * this.walkBlend;
+
+        const idleX = Math.sin(this.idleTime * 1.5) * 0.003;
+        const idleY = Math.sin(this.idleTime * 2.0) * 0.004;
+
+        const bobX = Math.sin(this.walkTime * 7) * 0.015;
+        const bobY = Math.cos(this.walkTime * 14) * 0.010;
+
+        const offsetX = idleX + bobX * this.walkBlend;
+        const offsetY = idleY + bobY * this.walkBlend;
+
+        this.model.setPosition(this.baseX + offsetX, this.baseY + offsetY, this.baseZ);
+
+        const pitch = Math.sin(this.walkTime * 14) * 1.0;
+        const roll = Math.sin(this.walkTime * 7) * 2.0;
+
+        this.model.setRotation(this.basePitch + pitch * this.walkBlend, this.baseYaw, this.baseRoll + roll * this.walkBlend);
     }
 
     activate() {
@@ -56,8 +96,8 @@ class Revolver {
 
         root.addChild(sight);
 
-        root.setPosition(0.30, -0.20, -1.0);
-        root.setRotation(5, 20, 10);
+        root.setPosition(this.baseX, this.baseY, this.baseZ);
+        root.setRotation(this.basePitch, this.baseYaw, this.baseRoll);
 
         this.model = root;
 
