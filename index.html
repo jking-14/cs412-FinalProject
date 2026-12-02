@@ -1,230 +1,218 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8"/>
-    <title>CS 412/512 Final Project</title>
-    <style>
-      #canvasContainer {
-        position: relative;
-        width: fit-content;
-      }
 
-      #glcanvas {
-        display: block;
-      }
+<head>
+  <meta charset="utf-8" />
+  <title>CS 412/512 Final Project</title>
+  <style>
+    #canvasContainer {
+      position: relative;
+      width: fit-content;
+    }
 
-      #hud {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        font-family: Arial, sans-serif;
-        color: white;
-      }
+    #glcanvas {
+      display: block;
+    }
 
-      /* Crosshair */
-      #crosshair {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        font-size: 28px;
-        color: white;
-      }
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
 
-      /* Health display */
-      #healthHUD {
-        position: absolute;
-        bottom: 20px;
-        left: 20px;
-        padding: 12px;
-        background: rgba(0, 0, 0, 0.6);
-        border-radius: 5px;
-      }
+    /* Crosshair */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      color: white;
+    }
 
-      #healthBar {
-        width: 200px;
-        height: 15px;
-        background: #444;
-        margin-top: 8px;
-      }
+    /* Health display */
+    #healthHUD {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 5px;
+    }
 
-      #healthFill {
-        width: 100%;
-        height: 100%;
-        background: #43b65d;
-      }
-    </style>
-    <script src="textures_util.js"></script>
-    <script src="gl.js"></script>
-    <script src="math.js"></script>
-    <script src="shaders.js"></script>
-    <script src="render_loop.js"></script>
-    <script src="transform.js"></script>
-    <script src="material.js"></script>
-    <script src="model.js"></script>
-    <script src="primitives.js"></script>
-    <script src="tree.js"></script>
-    <script src="person.js"></script>
-    <script src="camera.js"></script>
-    <script src="Monster.js"></script>
-    <script src="player.js"></script>
-    <script src="Revolver.js"></script>
-    <script src="environment.js"></script>
-    <!-- Lighting system -->
-    <script src="lighting/light.js"></script>
-    <script src="lighting/lighting_debug.js"></script>
-    <script src="lighting/lighting_system.js"></script>
-    <script src="lighting/lighting_shaders.js"></script>
-    <script>
-      var gl, gRenderLoop, gShader;
-      var gModels = [];
-      var gTree = null;
-      var gMonsters = [];
+    #healthBar {
+      width: 200px;
+      height: 15px;
+      background: #444;
+      margin-top: 8px;
+    }
 
-      var gCamera, gPlayer;
-      //var gColorLocation;
-      var gLighting;
-      var gRevolver;
+    #healthFill {
+      width: 100%;
+      height: 100%;
+      background: #43b65d;
+    }
+  </style>
+  <script src="textures_util.js"></script>
+  <script src="gl.js"></script>
+  <script src="math.js"></script>
+  <script src="shaders.js"></script>
+  <script src="render_loop.js"></script>
+  <script src="transform.js"></script>
+  <script src="material.js"></script>
+  <script src="model.js"></script>
+  <script src="primitives.js"></script>
+  <script src="tree.js"></script>
+  <script src="person.js"></script>
+  <script src="camera.js"></script>
+  <script src="Monster.js"></script>
+  <script src="player.js"></script>
+  <script src="Revolver.js"></script>
+  <script src="environment.js"></script>
+  <!-- Lighting system -->
+  <script src="lighting/light.js"></script>
+  <script src="lighting/lighting_debug.js"></script>
+  <script src="lighting/lighting_system.js"></script>
+  <script src="lighting/lighting_shaders.js"></script>
+  <script>
+    var gl, gRenderLoop, gShader;
+    var gModels = [];
+    var gTree = null;
+    var gMonsters = [];
 
-      window.addEventListener("load", function () {
-        gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
+    var gCamera, gPlayer;
+    //var gColorLocation;
+    var gLighting;
+    var gRevolver;
 
-        //gl.clearColor(0.15, 0.17, 0.20, 1.0);
-        gl.clearColor(0.03, 0.04, 0.07, 1.0);
-        gl.fClear();
+    window.addEventListener("load", function () {
+      gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
 
-        gCamera = new Camera();
+      gl.clearColor(0.15, 0.17, 0.20, 1.0);
+      gl.fClear();
 
-        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+      gCamera = new Camera();
 
-        gPlayer = new Player(gCamera, gl.canvas);
+      gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
 
-        //gShader = new Shader(gl, environmentVertexShader, environmentFragmentShader);
-        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+      gPlayer = new Player(gCamera, gl.canvas);
 
-        //gColorLocation = gl.getUniformLocation(gShader.program, "uColor");
+      //gShader = new Shader(gl, environmentVertexShader, environmentFragmentShader);
+      gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
 
-        // Initialize lighting system
-        gLighting = new LightingSystem(gl);
+      //gColorLocation = gl.getUniformLocation(gShader.program, "uColor");
 
-        gLighting
-            .setEnabled(true)
-            .setAmbientColor(1.0, 1.0, 1.0)
-            .setAmbientIntensity(0.05)
-            .setDebugMode(true)
-            .setDebugRadius(0.15);
+      // Initialize lighting system
+      gLighting = new LightingSystem(gl);
 
-          
-        // Atmospheric fog
-        gLighting
-            .setFogEnabled(true)
-            .setFogColor(0.03, 0.04, 0.07)
-            .setFogDensity(0.03);
+      gLighting
+        .setEnabled(true)
+        .setAmbientColor(1.0, 1.0, 1.0)
+        .setAmbientIntensity(0.05)
+        .setDebugMode(true)
+        .setDebugRadius(0.15);
 
-        // Low-level ground fog
-        gLighting
-            .setGroundFogEnabled(true)
-            .setGroundFogColor(0.20, 0.23, 0.27)
-            .setGroundFogDensity(1.2)
-            .setGroundFogHeight(0.7)
-            .setGroundFogBase(0.0);
+      // Temporary test light
+      const testLight = new Light(LightType.POINT)
+        .setPosition(0, 10, -5)
+        .setColor(1.0, 1.0, 1.0)
+        .setIntensity(2.0)
+        .setRange(15.0);
 
-        // Temporary test light
-        const testLight = new Light(LightType.POINT)
-            .setPosition(0, 10, -5)
-            .setColor(1.0, 1.0, 1.0)
-            .setIntensity(2.0)
-            .setRange(15.0);
+      gLighting.addLight(testLight);
 
-        gLighting.addLight(testLight);
+      // Warm point light
+      const warmLight = new Light(LightType.POINT)
+        .setPosition(-5, 2, -5)
+        .setColor(1.0, 0.35, 0.1)
+        .setIntensity(3.0)
+        .setRange(12.0);
 
-        // Warm point light
-        const warmLight = new Light(LightType.POINT)
-            .setPosition(-5, 2, -5)
-            .setColor(1.0, 0.35, 0.1)
-            .setIntensity(3.0)
-            .setRange(12.0);
-
-        gLighting.addLight(warmLight);
+      gLighting.addLight(warmLight);
 
 
-        // Cool point light
-        const coolLight = new Light(LightType.POINT)
-            .setPosition(5, 2, -5)
-            .setColor(0.15, 0.35, 1.0)
-            .setIntensity(3.0)
-            .setRange(12.0);
+      // Cool point light
+      const coolLight = new Light(LightType.POINT)
+        .setPosition(5, 2, -5)
+        .setColor(0.15, 0.35, 1.0)
+        .setIntensity(3.0)
+        .setRange(12.0);
 
-        gLighting.addLight(coolLight);
+      gLighting.addLight(coolLight);
 
-        // Directional moonlight
-        const moonLight = new Light(LightType.DIRECTIONAL)
-            .setDirection(-0.4, -1.0, -0.3)
-            .setColor(0.35, 0.45, 0.8)
-            .setIntensity(0.3);
+      // Directional moonlight
+      const moonLight = new Light(LightType.DIRECTIONAL)
+        .setDirection(-0.4, -1.0, -0.3)
+        .setColor(0.35, 0.45, 0.8)
+        .setIntensity(0.3);
 
-        gLighting.addLight(moonLight);
+      gLighting.addLight(moonLight);
 
-        // Disable/Enable point lights
-        testLight.setEnabled(true);
-        warmLight.setEnabled(true);
-        coolLight.setEnabled(true);
+      // Disable/Enable point lights
+      testLight.setEnabled(true);
+      warmLight.setEnabled(true);
+      coolLight.setEnabled(true);
 
-        // Disable/Enable directional lights
-        moonLight.setEnabled(true);
+      // Disable/Enable directional lights
+      moonLight.setEnabled(true);
 
-        // Hide the debug shpere (Warm Point)
-        gLighting.lights[1].setVisible(true);
+      // Hide the debug shpere (Warm Point)
+      gLighting.lights[1].setVisible(true);
 
-        // Hide the debug shpere (White/Test Point)
-        gLighting.lights[0].setVisible(true);
+      // Hide the debug shpere (White/Test Point)
+      gLighting.lights[0].setVisible(true);
 
-        const floor = Environment.createFloor(gl, 100);
+      const floor = Environment.createFloor(gl, 100);
 
-        floor.useGrid = true;
+      floor.useGrid = true;
 
-        floor.material
-            .setSpecularStrength(0.05)
-            .setShininess(8);
+      floor.material
+        .setSpecularStrength(0.05)
+        .setShininess(8);
 
-        gModels.push(floor);
+      gModels.push(floor);
 
-        // Create zombie
-        const zombie = new Monster("zombie");
-        zombie.setPosition(0, 0, 0);
-        gMonsters.push(zombie);
-        gModels.push(zombie.createModel(gl));
+      // Create zombie
+      const zombie = new Monster("zombie");
+      zombie.setPosition(0, 0, 0);
+      gMonsters.push(zombie);
+      gModels.push(zombie.createModel(gl));
 
-        // Procedural tree — trunks and branches only.
-        function spawnTree(presetName) {
-          if (gTree) {
-            const i = gModels.indexOf(gTree);
-            if (i !== -1) gModels.splice(i, 1);
-          }
-
-          const params = Object.assign({}, TreePresets[presetName], {
-            origin: new Vector3(0, 0, -8)
-          });
-
-          gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
-          gModels.push(gTree);
+      // Procedural tree — trunks and branches only.
+      function spawnTree(presetName) {
+        if (gTree) {
+          const i = gModels.indexOf(gTree);
+          if (i !== -1) gModels.splice(i, 1);
         }
 
-        spawnTree("oak");
-
-        const person = new Person(gl);
-        gModels.push(person);
-
-        gRevolver = new Revolver();
-        gRevolver.createModel(gl);
-
-        window.addEventListener("resize", () => {
-          gl.fFitScreen(0.95, 0.9);
-          gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+        const params = Object.assign({}, TreePresets[presetName], {
+          origin: new Vector3(0, 0, -8)
         });
-        
-        gRenderLoop = new RenderLoop(onRender).start();
+
+        gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
+        gModels.push(gTree);
+      }
+
+      spawnTree("oak");
+
+      const person = new Person(gl);
+      gModels.push(person);
+
+      gRevolver = new Revolver();
+      gRevolver.createModel(gl);
+      gl.canvas.addEventListener("mousedown", (e) => {
+        if (e.button === 0) shoot();
       });
+
+      window.addEventListener("resize", () => {
+        gl.fFitScreen(0.95, 0.9);
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+      });
+
+      gRenderLoop = new RenderLoop(onRender).start();
+    });
 
     function updateHUD() {
       const healthPercent =
@@ -247,58 +235,96 @@
       }
     }
 
-    function onRender(dt) {
-        var step = Math.min(dt, 0.05);
-        //recording steps for gun sway and bob
-        const oldX = gCamera.position.x;
-        const oldZ = gCamera.position.z;
+    function shoot() {
+      // Ignore clicks outside pointer lock (this also covers the click that grabs the lock)
+      if (document.pointerLockElement !== gl.canvas) return;
 
-        gPlayer.update(step);
-        const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
-        const walking = distanceMoved > 0.0001;
-        gCamera.updateView();
-      
-        gLighting.update(dt); // Update lighting system
-        gl.fClear();
-        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
-        gLighting.apply(gShader, gCamera); // Upload global lighting properties
+      // Ignore clicks during cooldown
+      if (!gRevolver.activate()) return;
 
-        // Update monsters
-        for (const monster of gMonsters) {
-          monster.update(Math.min(dt, 0.05), gPlayer);
+      const origin = gCamera.position;
+      const dir = gCamera.getFront();
+
+      let closest = null;
+      let closestT = Infinity;
+
+      for (const monster of gMonsters) {
+        if (monster.isDead()) continue;           // defeated enemies are excluded
+
+        const t = monster.intersectRay(origin, dir);
+        if (t !== null && t < closestT) {         // closest hit wins
+          closest = monster;
+          closestT = t;
         }
+      }
 
-        for (const model of gModels) {
-            gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
-        }
-
-        gLighting.renderDebug(gShader);
-
-        gRevolver.update(step);
-        gRevolver.animate(step, walking);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-
-        gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(),(part) => gLighting.applyMaterial(gShader, part));
-
-        updateHUD();
+      if (closest) {
+        closest.damageMonster("pistol");          // -10 health
+      }
     }
-    </script>
-  </head>
-  <body>
-    <div id="canvasContainer">
-      <canvas id="glcanvas"></canvas>
 
-      <div id="hud">
-        <div id="crosshair">+</div>
+    function onRender(dt) {
+      var step = Math.min(dt, 0.05);
+      //recording steps for gun sway and bob
+      const oldX = gCamera.position.x;
+      const oldZ = gCamera.position.z;
 
-        <div id="healthHUD">
-          Health: <span id="healthText">100 / 100</span>
+      gPlayer.update(step);
+      const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
+      const walking = distanceMoved > 0.0001;
+      gCamera.updateView();
 
-          <div id="healthBar">
-            <div id="healthFill"></div>
-          </div>
+      gLighting.update(dt); // Update lighting system
+      gl.fClear();
+      gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+      gLighting.apply(gShader, gCamera); // Upload global lighting properties
+
+      // Update monsters
+      for (const monster of gMonsters) {
+        monster.update(Math.min(dt, 0.05), gPlayer);
+      }
+
+      for (let i = gMonsters.length - 1; i >= 0; i--) {
+        if (gMonsters[i].isDead()) {
+          const idx = gModels.indexOf(gMonsters[i].model);
+          if (idx !== -1) gModels.splice(idx, 1);
+          gMonsters.splice(i, 1);
+        }
+      }
+
+      for (const model of gModels) {
+        gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+      }
+
+      gLighting.renderDebug(gShader);
+
+      gRevolver.update(step);
+      gRevolver.animate(step, walking);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+
+      gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(), (part) => gLighting.applyMaterial(gShader, part));
+
+      updateHUD();
+    }
+  </script>
+</head>
+
+<body>
+  <div id="canvasContainer">
+    <canvas id="glcanvas"></canvas>
+
+    <div id="hud">
+      <div id="crosshair">+</div>
+
+      <div id="healthHUD">
+        Health: <span id="healthText">100 / 100</span>
+
+        <div id="healthBar">
+          <div id="healthFill"></div>
         </div>
       </div>
     </div>
-  </body>
+  </div>
+</body>
+
 </html>
