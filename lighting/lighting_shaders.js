@@ -49,6 +49,18 @@ uniform vec3 uAmbientColor;
 uniform float uAmbientIntensity;
 uniform vec3 uCameraPosition;
 
+// Atmospheric fog
+uniform bool uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+
+// Ground fog
+uniform bool uGroundFogEnabled;
+uniform vec3 uGroundFogColor;
+uniform float uGroundFogDensity;
+uniform float uGroundFogHeight;
+uniform float uGroundFogBase;
+
 // Material properties
 uniform vec3 uColor;
 uniform float uDiffuseCoeff;
@@ -205,13 +217,92 @@ vec3 calculateLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
         spotFactor;
 }
 
+vec3 applyGroundFog(vec3 color) {
+    if (!uGroundFogEnabled) {
+        return color;
+    }
+
+    vec3 ray = vWorldPosition - uCameraPosition;
+
+    float rayLength = length(ray);
+
+    if (rayLength < 0.0001) {
+        return color;
+    }
+
+    float fogBottom = uGroundFogBase;
+    float fogTop = fogBottom + uGroundFogHeight;
+
+    float start = 0.0;
+    float end = 1.0;
+
+    // Find the portion of the ray inside the fog layer
+    if (abs(ray.y) < 0.0001) {
+        if (uCameraPosition.y < fogBottom ||
+            uCameraPosition.y > fogTop) {
+            return color;
+        }
+    } else {
+        float t1 = (fogBottom - uCameraPosition.y) / ray.y;
+        float t2 = (fogTop - uCameraPosition.y) / ray.y;
+
+        start = max(0.0, min(t1, t2));
+        end = min(1.0, max(t1, t2));
+
+        if (end <= start) {
+            return color;
+        }
+    }
+
+    // Distance traveled through the fog
+    float fogDistance = (end - start) * rayLength;
+
+    // Calculate density based on height within the layer
+    float midY = uCameraPosition.y +
+        ray.y * ((start + end) * 0.5);
+
+    float heightFactor = 1.0 - clamp(
+        (midY - fogBottom) / uGroundFogHeight,
+        0.0,
+        1.0
+    );
+
+    // Exponential fog attenuation
+    float fogFactor = 1.0 - exp(
+        -fogDistance * uGroundFogDensity * heightFactor
+    );
+
+    return mix(color, uGroundFogColor, fogFactor);
+}
+
+vec3 applyFog(vec3 color) {
+    // Apply low-level ground fog
+    color = applyGroundFog(color);
+
+    // Apply atmospheric distance fog
+    if (!uFogEnabled) {
+        return color;
+    }
+
+    float fogDistance = length(
+        uCameraPosition - vWorldPosition
+    );
+
+    float density = fogDistance * uFogDensity;
+
+    float fogFactor = 1.0 - exp(-density * density);
+
+    fogFactor = clamp(fogFactor, 0.0, 1.0);
+
+    return mix(color, uFogColor, fogFactor);
+}
 
 void main() {
     vec3 baseColor = getBaseColor();
 
     // Allow lighting to be disabled
     if (!uLightingEnabled) {
-        fragColor = vec4(baseColor, 1.0);
+        fragColor = vec4(applyFog(baseColor), 1.0);
         return;
     }
 
@@ -252,6 +343,6 @@ void main() {
     result += uEmissive;
 
     // Final fragment color
-    fragColor = vec4(result, 1.0);
+    fragColor = vec4(applyFog(result), 1.0);
 }
 `;

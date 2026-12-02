@@ -89,7 +89,8 @@
       window.addEventListener("load", function () {
         gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
 
-        gl.clearColor(0.15, 0.17, 0.20, 1.0);
+        //gl.clearColor(0.15, 0.17, 0.20, 1.0);
+        gl.clearColor(0.03, 0.04, 0.07, 1.0);
         gl.fClear();
 
         gCamera = new Camera();
@@ -112,7 +113,22 @@
             .setAmbientIntensity(0.05)
             .setDebugMode(true)
             .setDebugRadius(0.15);
-        
+
+          
+        // Atmospheric fog
+        gLighting
+            .setFogEnabled(true)
+            .setFogColor(0.03, 0.04, 0.07)
+            .setFogDensity(0.03);
+
+        // Low-level ground fog
+        gLighting
+            .setGroundFogEnabled(true)
+            .setGroundFogColor(0.20, 0.23, 0.27)
+            .setGroundFogDensity(1.2)
+            .setGroundFogHeight(0.7)
+            .setGroundFogBase(0.0);
+
         // Temporary test light
         const testLight = new Light(LightType.POINT)
             .setPosition(0, 10, -5)
