@@ -83,6 +83,25 @@
     <script src="graveyard/Gravestone.js"></script>
     <script src="graveyard/SpikedFence.js"></script>
     <script src="graveyard/GraveyardRoom.js"></script>
+    <script src="dungeon/DungeonConfig.js"></script>
+    <script src="dungeon/DungeonHelpers.js"></script>
+    <script src="dungeon/DungeonKit.js"></script>
+    <script src="dungeon/StoneArch.js"></script>
+    <script src="dungeon/Chain.js"></script>
+    <script src="dungeon/Lantern.js"></script>
+    <script src="dungeon/CeilingHole.js"></script>
+    <script src="dungeon/DungeonShell.js"></script>
+    <script src="dungeon/Doorway.js"></script>
+    <script src="dungeon/PrisonCell.js"></script>
+    <script src="dungeon/Workbench.js"></script>
+    <script src="dungeon/ChainRail.js"></script>
+    <script src="dungeon/WorkTable.js"></script>
+    <script src="dungeon/WoodenWheel.js"></script>
+    <script src="dungeon/PlankStack.js"></script>
+    <script src="dungeon/Crate.js"></script>
+    <script src="dungeon/Barrel.js"></script>
+    <script src="dungeon/RubblePile.js"></script>
+    <script src="dungeon/DungeonRoom.js"></script>
     <script src="wall.js"></script>
     <script src="Rooms.js"></script>
     <script src="LevelBlock.js"></script>
@@ -154,7 +173,7 @@
         gLighting
             .setFogEnabled(true)
             .setFogColor(0.03, 0.04, 0.07)
-            .setFogDensity(0.08);
+            .setFogDensity(0.2);
 
         // Low-level ground fog
         gLighting
@@ -204,7 +223,7 @@
 
         // 1) Prim's algorithm decides which blocks are walls and which are
         //    graveyards (RoomType.GRAVEYARD is the only open room type here).
-        var grid = primsLevelMaker(numBlocks, "easy", gl, [RoomType.GRAVEYARD]);
+        var grid = primsLevelMaker(numBlocks, "easy", gl);
 
         // 2) Build the geometry for every block.
         gLevel = buildLevel(grid, gl, {
