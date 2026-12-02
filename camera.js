@@ -55,4 +55,18 @@ class Camera {
 
       return this.viewMatrix;
   }
+  getWorldMatrix() {
+    const forward = this.getFront();
+    const right = this.getRight();
+    const up = Vector3.cross(right, forward);
+
+    const p = this.position;
+
+    return new Float32Array([
+      right.x, right.y, right.z, 0,
+      up.x, up.y, up.z, 0,
+      -forward.x, -forward.y, -forward.z, 0,
+      p.x, p.y, p.z, 1
+      ]);
+  }
 }
