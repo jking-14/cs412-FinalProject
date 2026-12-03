@@ -64,8 +64,6 @@
     <script src="material.js"></script>
     <script src="model.js"></script>
     <script src="primitives.js"></script>
-    <script src="tree.js"></script>
-    <script src="person.js"></script>
     <script src="camera.js"></script>
     <script src="Monster.js"></script>
     <script src="ghost.js"></script>
@@ -208,26 +206,6 @@
 
         var ghost = new Ghost();
         gModels.push(ghost.createModel(gl));
-
-        // Procedural tree — trunks and branches only.
-        function spawnTree(presetName) {
-          if (gTree) {
-            const i = gModels.indexOf(gTree);
-            if (i !== -1) gModels.splice(i, 1);
-          }
-
-          const params = Object.assign({}, TreePresets[presetName], {
-            origin: new Vector3(0, 0, -8)
-          });
-
-          gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
-          gModels.push(gTree);
-        }
-
-        spawnTree("oak");
-
-        const person = new Person(gl);
-        gModels.push(person);
 
         gRevolver = new Revolver();
         gRevolver.createModel(gl);
