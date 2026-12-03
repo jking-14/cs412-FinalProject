@@ -243,7 +243,7 @@ class Level {
     populateMonsters(gl, startBlock) {
         this.monsters = [];
         const blocks = this.openBlocks();
-        const MAX_MONSTERS = Math.max(blocks.length, 64);
+        const MAX_MONSTERS = Math.max(blocks.length, 24);
 
         const spawn = (block) => {
             const room = block.room;

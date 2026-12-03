@@ -208,7 +208,7 @@ class GraveyardKit {
 //   grass -> the ground of the room
 //   dirt  -> the dirt mounds in front of the graves
 GraveyardKit.paths = {
-    bark: "textures/bark_textures/bark_brown_02_diff_4k.jpg",
+    bark: "textures/bark_textures/bark_brown_02_diff_1k.jpg",
     stone: "textures/tombstone_textures/marble_rock_02_diff_1k.jpg",
     grass: "textures/grass_textures/grass_ground_diff_1k.jpg",
     dirt: "textures/dirt_textures/farm_soil_diff_1k.jpg"
