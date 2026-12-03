@@ -9,7 +9,7 @@ class Revolver {
         this.baseY = -0.20;
         this.baseZ = -1.0;
 
-        this.basePitch = 5;
+        this.basePitch = 10;
         this.baseYaw = 20;
         this.baseRoll = 10;
 
