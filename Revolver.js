@@ -1,6 +1,6 @@
 class Revolver {
     constructor() {
-        this.cooldown = 0.5;
+        this.cooldown = 0.2;
         this.timer = 0;
         this.active = false;
         this.model = null;
