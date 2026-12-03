@@ -70,6 +70,7 @@
     <script src="Boss.js"></script>
     <script src="player.js"></script>
     <script src="Revolver.js"></script>
+    <script src="ghost.js"></script>
     <script src="environment.js"></script>
     <!-- Lighting system -->
     <script src="lighting/light.js"></script>
@@ -90,6 +91,7 @@
       //var gColorLocation;
       var gLighting;
       var gRevolver;
+      var gGhost;
 
       var gGameState = new GameStateManager();
       var gGameUI;
@@ -205,6 +207,10 @@
         gRevolver = new Revolver();
         gRevolver.createModel(gl);
 
+        gGhost = new Ghost();
+        gGhost.setPosition(3, 3, -4);
+        gModels.push(gGhost.createModel(gl));
+
         window.addEventListener("resize", () => {
           gl.fFitScreen(0.95, 0.9);
           gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
@@ -247,6 +253,10 @@
         const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
         const walking = distanceMoved > 0.0001;
         gCamera.updateView();
+
+        if (gGhost) {
+          gGhost.update(step);
+        }
       
         gl.fClear();
         gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);

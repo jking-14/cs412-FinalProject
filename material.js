@@ -7,6 +7,7 @@ class Material {
         this.specularStrength = 1.0;
         this.shininess = 32;
         this.emissive = new Vector3(0, 0, 0);
+        this.opacity = 1.0;
         this.flatShading = false;
         this.texture = null;
 
@@ -42,6 +43,11 @@ class Material {
         return this;
     }
 
+    setOpacity(value) {
+        this.opacity = value;
+        return this;
+    }
+
     setFlatShading(value) {
         this.flatShading = value;
         return this;
@@ -66,6 +72,7 @@ class Material {
         this.specularStrength = other.specularStrength;
         this.shininess = other.shininess;
         this.emissive.copy(other.emissive);
+        this.opacity = other.opacity;
         this.flatShading = other.flatShading;
         this.texture = other.texture;
         this.bumpMap = other.bumpMap;
