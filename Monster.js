@@ -5,6 +5,10 @@ class Monster {
         this.damage = 0;
         this.speed = 0;
         this.position = { x: 0, y: 0, z: 0 }; // Placeholder for the monster's position
+
+        this.hitFlash = 0;
+
+
         // Dimensions of hitbox
         this.hbWidth = 1.0;
         this.hbHeight = 2.0;
@@ -51,6 +55,7 @@ class Monster {
             default:
                 this.health -= 5;
         }
+        this.hitFlash = 0.1;
     }
     setPosition(x, y, z) {
         this.position = { x, y, z };
@@ -186,8 +191,54 @@ class Monster {
         return this.model;
     }
 
-    update(dt, player) {
+    // Slab-method ray vs. AABB. Returns distance t along the ray, or null on a miss.
+    intersectRay(origin, dir) {
+        const box = this.getHitbox();
+        const axes = [["x", box.minX, box.maxX], ["y", box.minY, box.maxY], ["z", box.minZ, box.maxZ]];
 
+        let tMin = 0;          // t >= 0 means anything behind the player is ignored
+        let tMax = Infinity;
+
+        for (const [axis, lo, hi] of axes) {
+            const o = origin[axis];
+            const d = dir[axis];
+
+            if (Math.abs(d) < 1e-8) {
+                // Ray is parallel to this slab: miss unless the origin is inside it
+                if (o < lo || o > hi) { 
+                    return null;
+                }
+            } else {
+                let t1 = (lo - o) / d;
+                let t2 = (hi - o) / d;
+                if (t1 > t2) {
+                    [t1, t2] = [t2, t1]; 
+                }
+                tMin = Math.max(tMin, t1);
+                tMax = Math.min(tMax, t2);
+                if (tMin > tMax) return null;
+            }
+        }
+        return tMin;
+    }
+
+    isDead() {
+        return this.health <= 0;
+    }
+
+    // Red flash on hit, fading back to green
+    updateFlash(dt) {
+        if (!this.model) return;
+        this.hitFlash = Math.max(0, this.hitFlash - dt);
+        if (this.hitFlash > 0) {
+            this.model.setColor(1.0, 0.1, 0.1);
+        } else {
+            this.model.setColor(...(this.sprite === "boss" ? [0.35, 0.08, 0.08] : [0.2, 0.7, 0.2]));
+        }
+    }
+
+    update(dt, player) {
+        this.updateFlash(dt);
         this.attackTimer = Math.max(0, this.attackTimer - dt);
 
         if (this.touchesPlayer(player)) {

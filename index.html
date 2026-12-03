@@ -227,6 +227,9 @@
 
         gRevolver = new Revolver();
         gRevolver.createModel(gl);
+        gl.canvas.addEventListener("mousedown", (e) => {
+          if (e.button === 0) shoot();
+        });
 
         window.addEventListener("resize", () => {
           gl.fFitScreen(0.95, 0.9);
@@ -257,6 +260,35 @@
       }
     }
 
+    function shoot() {
+      if (!gGameState.isPlaying()) return;
+      // Ignore clicks outside pointer lock (this also covers the click that grabs the lock)
+      if (document.pointerLockElement !== gl.canvas) return;
+
+      // Ignore clicks during cooldown
+      if (!gRevolver.activate()) return;
+
+      const origin = gCamera.position;
+      const dir = gCamera.getFront();
+
+      let closest = null;
+      let closestT = Infinity;
+
+      for (const monster of gMonsters) {
+        if (monster.isDead()) continue;           // defeated enemies are excluded
+
+        const t = monster.intersectRay(origin, dir);
+        if (t !== null && t < closestT) {         // closest hit wins
+          closest = monster;
+          closestT = t;
+        }
+      }
+
+      if (closest) {
+        closest.damageMonster("pistol");          // -10 health
+      }
+    }
+
     function onRender(dt) {
         var step = Math.min(dt, 0.05);
         //recording steps for gun sway and bob
@@ -284,7 +316,14 @@
 
           // Update monsters and boss
           for (const monster of gMonsters) {
-            monster.update(Math.min(dt, 0.05), gPlayer);
+            if (!monster.isDead()) monster.update(step, gPlayer);
+          }
+
+          for (const monster of gMonsters) {
+            if (monster.isDead()) {
+              const idx = gModels.indexOf(monster.model);
+              if (idx !== -1) gModels.splice(idx, 1);
+            }
           }
 
           if (gPlayer.health <= 0) {

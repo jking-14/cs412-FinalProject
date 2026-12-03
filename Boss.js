@@ -97,6 +97,7 @@ class Boss extends Monster {
         }
 
         this.updateAppearance();
+        this.updateFlash(dt);
     }
 
     slam() {
