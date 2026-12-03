@@ -75,9 +75,13 @@ class SpikedFence {
     // Stone pillar: pillar -> cap -> pyramid (each child sits on the parent's top).
     buildPillar(side, x) {
         var kit = this.kit, H = this.o.fenceHeight + 0.3;
-        var c = [0.38, 0.37, 0.4];
+        // Tint for the tombstone (marble) texture: a bit darker than the
+        // graves so the border reads as old, weathered stone.
+        var c = [0.6, 0.6, 0.62];
+        // tiledCube: the marble repeats every 0.6 units instead of being
+        // stretched over the whole tall pillar.
         var pillar = GY.part(side, {
-            name: "fence.pillar", mesh: kit.meshes.cube, at: [x, 0, 0],
+            name: "fence.pillar", mesh: kit.meshes.tiledCube(0.36, H, 0.36, 0.6), at: [x, 0, 0],
             offset: [0, H * 0.5, 0], scale: [0.36, H, 0.36],
             color: c, material: kit.materials.stone
         });

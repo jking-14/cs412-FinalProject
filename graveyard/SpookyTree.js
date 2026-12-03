@@ -70,9 +70,11 @@ class SpookyTree {
         // so the proportions stay the same at any size.
         var s = this.s = opts.scale || GY.range(rng, 0.85, 1.25);
 
-        // Slightly different bark shade per tree.
-        var g = GY.range(rng, 0.42, 0.55);
-        this.barkColor = [g, g * GY.range(rng, 0.98, 1.04), g * GY.range(rng, 1.0, 1.1)];
+        // Slightly different bark shade per tree. This color MULTIPLIES the
+        // bark texture (bark_brown_02), so values near 1 keep the photo's
+        // own browns and lower values make the tree darker.
+        var g = GY.range(rng, 0.8, 1.0);
+        this.barkColor = [g, g * GY.range(rng, 0.97, 1.03), g * GY.range(rng, 0.97, 1.03)];
         this.mossColor = [0.50, 0.53, 0.47];
 
         // Each tree gets its own eye material so the glow can flicker
@@ -217,7 +219,8 @@ class SpookyTree {
             GY.limb(kit, mouth, {
                 name: "tree.tooth" + i, len: 0.07 * s, r: 0.022 * s, taper: 0.0, segments: 4,
                 at: [teeth[i][0] * s, teeth[i][1] * s, 0.035 * s], rot: [teeth[i][2], 0, 0],
-                color: [0.55, 0.5, 0.42], material: kit.materials.bark
+                // > 1 brightens the dark bark texture into pale, splintered wood
+                color: [1.6, 1.5, 1.25], material: kit.materials.bark
             });
         }
     }

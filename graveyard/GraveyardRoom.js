@@ -25,7 +25,7 @@ class GraveyardRoom {
         this.root = new Model(GraveyardRoom.createGroundMesh(gl, size + 1.0));
         this.root.transform.setName("graveyard").enableJointFrames();
         this.root.transform.jointTranslation.set(origin[0], origin[1], origin[2]);
-        this.root.setColor(0.32, 0.33, 0.27).setMaterial(kit.materials.dirt);
+        this.root.setColor(0.7, 0.72, 0.68).setMaterial(kit.materials.grass);
 
         // ---- fence ------------------------------------------------------------
         this.fence = new SpikedFence(kit, this.root, size, rng, o);
@@ -135,7 +135,7 @@ class GraveyardRoom {
         }
     }
 
-    // Ground quad with UVs that repeat the dirt texture every 2 units.
+    // Ground quad with UVs that repeat the grass texture every 2 units.
     static createGroundMesh(gl, size) {
         var h = size / 2, uv = size / 2;
         return gl.fCreateMeshVAO("graveyard_ground",

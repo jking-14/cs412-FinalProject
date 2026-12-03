@@ -15,7 +15,9 @@ class Gravestone {
         this.type = types[Math.floor(rng() * types.length)];
 
         // Stone color: gray with an occasional mossy or dark tint.
-        var g = GY.range(rng, 0.5, 0.68);
+        // The color MULTIPLIES the tombstone (marble) texture, so 1 = the
+        // photo's own color and lower values = darker, older stone.
+        var g = GY.range(rng, 0.6, 0.85);
         var tint = rng();
         this.color = tint < 0.25 ? [g * 0.9, g, g * 0.85]      // mossy
             : tint < 0.4 ? [g * 0.7, g * 0.7, g * 0.72]       // dark
@@ -123,7 +125,7 @@ class Gravestone {
             name: "grave.mound", mesh: kit.meshes.sphere,
             at: [0, -0.02, 0.95],
             scale: [w * 0.65, 0.14, 0.75],
-            color: [0.33, 0.27, 0.2], material: kit.materials.dirt
+            color: [0.75, 0.75, 0.75], material: kit.materials.dirt
         });
     }
 }
