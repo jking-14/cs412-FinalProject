@@ -68,6 +68,7 @@
     <script src="person.js"></script>
     <script src="camera.js"></script>
     <script src="Monster.js"></script>
+    <script src="ghost.js"></script>
     <script src="Shockwave.js"></script>
     <script src="Boss.js"></script>
     <script src="player.js"></script>
@@ -204,6 +205,9 @@
 
         gMonsters.push(gBoss);
         gModels.push(gBoss.createModel(gl));
+
+        var ghost = new Ghost();
+        gModels.push(ghost.createModel(gl));
 
         // Procedural tree — trunks and branches only.
         function spawnTree(presetName) {
