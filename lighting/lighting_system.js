@@ -430,6 +430,12 @@ class LightingSystem {
             material.diffuseCoeff
         );
 
+        // Opacity
+        this.setUniformFloat(
+            program, "uOpacity",
+            material.opacity
+        );
+
         // Specular coefficient (Ks)
         this.setUniformVec3(
             program, "uSpecularColor",
