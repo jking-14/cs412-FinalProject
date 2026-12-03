@@ -21,10 +21,10 @@ class Camera {
     return new Vector3(Math.cos(this.spin), 0, Math.sin(this.spin));
   }
 
-  updateProjection(aspect) {
+  // far = how far away things can be drawn (raise it to see a whole level)
+  updateProjection(aspect, far = 30) {
     const fov = 75 * Math.PI / 180;
     const near = 0.1;
-    const far = 200;
 
     const f = 1.0 / Math.tan(fov / 2);
     const nf = 1.0 / (near - far);

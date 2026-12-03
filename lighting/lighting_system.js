@@ -392,6 +392,26 @@ class LightingSystem {
 
         this.setUniformInt(program, "uMainTex", 0);
 
+        // Optional bump (height) map on texture unit 1. Untextured / unbumped
+        // models get the white texture so the sampler always has something
+        // bound, and uUseBumpMap tells the shader to skip it.
+        const useBump =
+            material.bumpMap != null &&
+            model.mesh.bufUV != null;
+
+        this.setUniformInt(program, "uUseBumpMap", useBump ? 1 : 0);
+        this.setUniformFloat(program, "uBumpStrength", material.bumpStrength || 0.0);
+
+        this.gl.activeTexture(this.gl.TEXTURE1);
+        this.gl.bindTexture(
+            this.gl.TEXTURE_2D,
+            useBump ? material.bumpMap : this.defaultTexture
+        );
+        this.setUniformInt(program, "uBumpMap", 1);
+
+        // Leave unit 0 active so later texture uploads don't clobber unit 1
+        this.gl.activeTexture(this.gl.TEXTURE0);
+
         // Enable theprocedural floor grid
         this.setUniformInt(
             program,

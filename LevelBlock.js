@@ -1,4 +1,4 @@
-class Block {
+class LevelBlock {
     constructor() {
         this.row = null;
         this.col = null;

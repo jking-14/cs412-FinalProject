@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <title>CS 412/512 Final Project - Graveyard Room Test</title>
+    <style>
+      body {
+        margin: 0;
+        background: #05060a;
+      }
+
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
+
+      #glcanvas {
+        display: block;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      /* Crosshair */
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: white;
+      }
+
+      /* Health display */
+      #healthHUD {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 5px;
+      }
+
+      #healthBar {
+        width: 200px;
+        height: 15px;
+        background: #444;
+        margin-top: 8px;
+      }
+
+      #healthFill {
+        width: 100%;
+        height: 100%;
+        background: #43b65d;
+      }
+
+      /* Room generator controls */
+      #roomPanel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.65);
+        border-radius: 5px;
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        color: #ddd;
+        line-height: 1.7;
+      }
+
+      #roomPanel input[type="number"] {
+        width: 70px;
+      }
+
+      #roomPanel .hint {
+        color: #999;
+        font-size: 12px;
+      }
+    </style>
+    <script src="textures_util.js"></script>
+    <script src="gl.js"></script>
+    <script src="math.js"></script>
+    <script src="shaders.js"></script>
+    <script src="render_loop.js"></script>
+    <script src="transform.js"></script>
+    <script src="material.js"></script>
+    <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="camera.js"></script>
+    <script src="player.js"></script>
+    <script src="environment.js"></script>
+    <!-- Lighting system -->
+    <script src="lighting/light.js"></script>
+    <script src="lighting/lighting_debug.js"></script>
+    <script src="lighting/lighting_system.js"></script>
+    <script src="lighting/lighting_shaders.js"></script>
+    <!-- Graveyard room -->
+    <script src="graveyard/GraveyardConfig.js"></script>
+    <script src="graveyard/GraveyardHelpers.js"></script>
+    <script src="graveyard/GraveyardKit.js"></script>
+    <script src="graveyard/SpookyTree.js"></script>
+    <script src="graveyard/Gravestone.js"></script>
+    <script src="graveyard/SpikedFence.js"></script>
+    <script src="graveyard/GraveyardRoom.js"></script>
+    <script>
+      var gl, gRenderLoop, gShader;
+      var gModels = [];
+      var gMonsters = [];      // Player.checkCollision reads this
+
+      var gCamera, gPlayer;
+      var gLighting;
+      var gGraveyard = null;
+      var gRoomLights = [];
+
+      // URL options: graveyardscene.html?size=30&seed=5&gates=north,south
+      var params = new URLSearchParams(window.location.search);
+
+      window.addEventListener("load", function () {
+        gl = GLInstance("glcanvas").fFitScreen(1.0, 1.0).fClear();
+
+        gl.clearColor(0.03, 0.04, 0.07, 1.0);
+        gl.fClear();
+
+        gCamera = new Camera();
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+
+        // Same movement controls as index.html: click to lock the mouse,
+        // WASD to move, mouse to look.
+        gPlayer = new Player(gCamera, gl.canvas);
+
+        // Also block movement through the fence, trees and gravestones.
+        var baseCheck = gPlayer.checkCollision.bind(gPlayer);
+        gPlayer.checkCollision = function (position) {
+          if (baseCheck(position)) return true;
+          return gGraveyard !== null &&
+              gGraveyard.collidesWithBox(gPlayer.getHitbox(position));
+        };
+
+        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+
+        // Night-time lighting
+        gLighting = new LightingSystem(gl);
+        gLighting
+            .setEnabled(true)
+            .setAmbientColor(0.55, 0.6, 1.0)
+            .setAmbientIntensity(0.22)
+            .setDebugMode(false);
+
+        // Moonlight
+        gLighting.addLight(new Light(LightType.DIRECTIONAL)
+            .setDirection(-0.4, -1.0, -0.3)
+            .setColor(0.55, 0.65, 1.0)
+            .setIntensity(0.75));
+
+        // Dim fill light above the middle of the room
+        gLighting.addLight(new Light(LightType.POINT)
+            .setPosition(0, 6, 0)
+            .setColor(0.6, 0.7, 1.0)
+            .setIntensity(1.2)
+            .setRange(30.0));
+
+        // Ground outside the fence so the room doesn't float in a void
+        const outside = Environment.createFloor(gl, 200);
+        outside.setPosition(0, -0.02, 0).setColor(0.1, 0.11, 0.1);
+        outside.material.setSpecularStrength(0.0);
+        gModels.push(outside);
+
+        // UI
+        var sizeInput = document.getElementById("roomSize");
+        var seedInput = document.getElementById("roomSeed");
+        if (params.has("size")) sizeInput.value = params.get("size");
+        if (params.has("seed")) seedInput.value = params.get("seed");
+        if (params.has("gates")) {
+          params.get("gates").split(",").forEach(function (g) {
+            var box = document.getElementById("gate-" + g.trim());
+            if (box) box.checked = true;
+          });
+        }
+
+        document.getElementById("generateBtn").addEventListener("click", generateRoom);
+        document.getElementById("randomBtn").addEventListener("click", function () {
+          seedInput.value = Math.floor(Math.random() * 100000);
+          generateRoom();
+        });
+        sizeInput.addEventListener("input", updateCountsLabel);
+
+        generateRoom();
+
+        // Optional camera override for screenshots: ?cam=x,y,z,spinDeg,elevDeg
+        if (params.has("cam")) {
+          var c = params.get("cam").split(",").map(Number);
+          gCamera.position.set(c[0], c[1], c[2]);
+          gCamera.spin = (c[3] || 0) * Math.PI / 180;
+          gCamera.elevation = (c[4] || 0) * Math.PI / 180;
+        }
+
+        window.addEventListener("resize", () => {
+          gl.fFitScreen(1.0, 1.0);
+          gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+        });
+
+        gRenderLoop = new RenderLoop(onRender).start();
+      });
+
+      function updateCountsLabel() {
+        var size = Number(document.getElementById("roomSize").value);
+        var counts = graveyardCountsForSize(size);
+        document.getElementById("roomCounts").textContent =
+            counts.trees + " trees, " + counts.graves + " gravestones";
+      }
+
+      // (Re)build the graveyard with the size / seed / gates from the panel.
+      function generateRoom() {
+        var size = Number(document.getElementById("roomSize").value) || 24;
+        var seedText = document.getElementById("roomSeed").value.trim();
+        var gates = ["north", "south", "east", "west"].filter(function (g) {
+          return document.getElementById("gate-" + g).checked;
+        });
+
+        // Remove the previous room and its lights
+        if (gGraveyard) {
+          var i = gModels.indexOf(gGraveyard.root);
+          if (i !== -1) gModels.splice(i, 1);
+        }
+        gRoomLights.forEach(function (l) { gLighting.removeLight(l); });
+
+        gGraveyard = new GraveyardRoom(gl, {
+          size: size,
+          origin: [0, 0, 0],
+          seed: seedText === "" ? null : Number(seedText),
+          gates: gates
+        });
+
+        // One push renders the whole room: ground -> fence, graves, trees.
+        gModels.push(gGraveyard.root);
+
+        gRoomLights = gGraveyard.lights.slice();
+        gRoomLights.forEach(function (l) { gLighting.addLight(l); });
+
+        // Start in the clear area in the middle of the room
+        gCamera.position.set(0, 1.7, 0);
+        updateCountsLabel();
+        gl.canvas.focus();
+      }
+
+      function updateHUD() {
+        const healthPercent =
+          (gPlayer.health / gPlayer.maxHealth) * 100;
+
+        document.getElementById("healthText").textContent =
+          gPlayer.health + " / " + gPlayer.maxHealth;
+
+        const healthFill = document.getElementById("healthFill");
+
+        healthFill.style.width = healthPercent + "%";
+
+        if (healthPercent > 60) {
+          healthFill.style.background = "#43b65d";
+        } else if (healthPercent > 30) {
+          healthFill.style.background = "orange";
+        } else {
+          healthFill.style.background = "red";
+        }
+      }
+
+      function onRender(dt) {
+        var step = Math.min(dt, 0.05);
+        gPlayer.update(step);
+        gCamera.updateView();
+        gLighting.update(dt);
+        if (gGraveyard) gGraveyard.update(step);   // tree animation + wisps
+
+        gl.fClear();
+        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+        gLighting.apply(gShader, gCamera);
+
+        for (const model of gModels) {
+          gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+        }
+
+        gLighting.renderDebug(gShader);
+
+        updateHUD();
+      }
+    </script>
+  </head>
+  <body>
+    <div id="canvasContainer">
+      <canvas id="glcanvas" tabindex="0"></canvas>
+
+      <div id="hud">
+        <div id="crosshair">+</div>
+
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
+
+          <div id="healthBar">
+            <div id="healthFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="roomPanel">
+        <b>Graveyard room</b><br/>
+        Size: <input id="roomSize" type="number" min="6" max="60" step="1" value="24"/>
+        <span id="roomCounts"></span><br/>
+        Seed: <input id="roomSeed" type="number" placeholder="random"/>
+        <button id="generateBtn">Generate</button>
+        <button id="randomBtn">Random</button><br/>
+        Gates:
+        <label><input id="gate-north" type="checkbox"/>N</label>
+        <label><input id="gate-south" type="checkbox"/>S</label>
+        <label><input id="gate-east" type="checkbox"/>E</label>
+        <label><input id="gate-west" type="checkbox"/>W</label><br/>
+        <span class="hint">Click the view to look around, WASD to move, Esc to release the mouse.</span>
+      </div>
+    </div>
+  </body>
+</html>

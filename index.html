@@ -1,14 +1,168 @@
 <!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <title>CS 412/512 Final Project</title>
+    <style>
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
 
-<head>
-  <meta charset="utf-8" />
-  <title>CS 412/512 Final Project</title>
-  <style>
-    #canvasContainer {
-      position: relative;
-      width: fit-content;
-    }
+      #glcanvas {
+        display: block;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      /* Crosshair */
+      #crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: white;
+      }
+
+      /* Health display */
+      #healthHUD {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 5px;
+      }
+
+      #healthBar {
+        width: 200px;
+        height: 15px;
+        background: #444;
+        margin-top: 8px;
+      }
+
+      #healthFill {
+        width: 100%;
+        height: 100%;
+        background: #43b65d;
+      }
+    </style>
+    <link rel="stylesheet" href="ui.css">
+    <script src="textures_util.js"></script>
+    <script src="gl.js"></script>
+    <script src="math.js"></script>
+    <script src="shaders.js"></script>
+    <script src="render_loop.js"></script>
+    <script src="transform.js"></script>
+    <script src="material.js"></script>
+    <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="tree.js"></script>
+    <script src="person.js"></script>
+    <script src="camera.js"></script>
+    <script src="Monster.js"></script>
+    <script src="Shockwave.js"></script>
+    <script src="Boss.js"></script>
+    <script src="player.js"></script>
+    <script src="Revolver.js"></script>
+    <script src="environment.js"></script>
+    <!-- Lighting system -->
+    <script src="lighting/light.js"></script>
+    <script src="lighting/lighting_debug.js"></script>
+    <script src="lighting/lighting_system.js"></script>
+    <script src="lighting/lighting_shaders.js"></script>
+    <!-- Game State & Menus-->
+    <script src="game_state.js"></script>
+    <script src="game_ui.js"></script>
+    <script>
+      var gl, gRenderLoop, gShader;
+      var gModels = [];
+      var gTree = null;
+      var gMonsters = [];
+      var gBoss;
+      var gShockwave;
+
+      var gCamera, gPlayer;
+      //var gColorLocation;
+      var gLighting;
+      var gRevolver;
+
+      var gGameState = new GameStateManager();
+      var gGameUI;
+
+      window.addEventListener("load", function () {
+        gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
+        gl.clearColor(0.03, 0.04, 0.07, 1.0);
+
+        gCamera = new Camera();
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+
+        gPlayer = new Player(gCamera, gl.canvas);
+        gGameUI = new GameUI(gPlayer.canvas);
+        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+
+        // Initialize lighting system
+        gLighting = new LightingSystem(gl);
+        gLighting
+            .setEnabled(true)
+            .setAmbientColor(1.0, 1.0, 1.0)
+            .setAmbientIntensity(0.05)
+            .setDebugMode(true)
+            .setDebugRadius(0.15);
+          
+        // Atmospheric fog
+        gLighting
+            .setFogEnabled(true)
+            .setFogColor(0.03, 0.04, 0.07)
+            .setFogDensity(0.03);
+
+        // Low-level ground fog
+        gLighting
+            .setGroundFogEnabled(true)
+            .setGroundFogColor(0.20, 0.23, 0.27)
+            .setGroundFogDensity(1.2)
+            .setGroundFogHeight(0.7)
+            .setGroundFogBase(0.0);
+
+        // Temporary test light
+        const testLight = new Light(LightType.POINT)
+            .setPosition(0, 10, -5)
+            .setColor(1.0, 1.0, 1.0)
+            .setIntensity(2.0)
+            .setRange(15.0);
+
+        gLighting.addLight(testLight);
+
+        // Warm point light
+        const warmLight = new Light(LightType.POINT)
+            .setPosition(-5, 2, -5)
+            .setColor(1.0, 0.35, 0.1)
+            .setIntensity(3.0)
+            .setRange(12.0);
+
+        gLighting.addLight(warmLight);
+
+        // Cool point light
+        const coolLight = new Light(LightType.POINT)
+            .setPosition(5, 2, -5)
+            .setColor(0.15, 0.35, 1.0)
+            .setIntensity(3.0)
+            .setRange(12.0);
+
+        gLighting.addLight(coolLight);
+
+        // Directional moonlight
+        const moonLight = new Light(LightType.DIRECTIONAL)
+            .setDirection(-0.4, -1.0, -0.3)
+            .setColor(0.35, 0.45, 0.8)
+            .setIntensity(0.3);
 
     #glcanvas {
       display: block;
@@ -49,136 +203,13 @@
       margin-top: 8px;
     }
 
-    #healthFill {
-      width: 100%;
-      height: 100%;
-      background: #43b65d;
-    }
-  </style>
-  <script src="textures_util.js"></script>
-  <script src="gl.js"></script>
-  <script src="math.js"></script>
-  <script src="shaders.js"></script>
-  <script src="render_loop.js"></script>
-  <script src="transform.js"></script>
-  <script src="material.js"></script>
-  <script src="model.js"></script>
-  <script src="primitives.js"></script>
-  <script src="tree.js"></script>
-  <script src="person.js"></script>
-  <script src="camera.js"></script>
-  <script src="Monster.js"></script>
-  <script src="player.js"></script>
-  <script src="Revolver.js"></script>
-  <script src="environment.js"></script>
-  <!-- Lighting system -->
-  <script src="lighting/light.js"></script>
-  <script src="lighting/lighting_debug.js"></script>
-  <script src="lighting/lighting_system.js"></script>
-  <script src="lighting/lighting_shaders.js"></script>
-  <script>
-    var gl, gRenderLoop, gShader;
-    var gModels = [];
-    var gTree = null;
-    var gMonsters = [];
-
-    var gCamera, gPlayer;
-    //var gColorLocation;
-    var gLighting;
-    var gRevolver;
-
-    window.addEventListener("load", function () {
-      gl = GLInstance("glcanvas").fFitScreen(0.95, 0.9).fClear();
-
-      gl.clearColor(0.15, 0.17, 0.20, 1.0);
-      gl.fClear();
-
-      gCamera = new Camera();
-
-      gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
-
-      gPlayer = new Player(gCamera, gl.canvas);
-
-      //gShader = new Shader(gl, environmentVertexShader, environmentFragmentShader);
-      gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
-
-      //gColorLocation = gl.getUniformLocation(gShader.program, "uColor");
-
-      // Initialize lighting system
-      gLighting = new LightingSystem(gl);
-
-      gLighting
-        .setEnabled(true)
-        .setAmbientColor(1.0, 1.0, 1.0)
-        .setAmbientIntensity(0.05)
-        .setDebugMode(true)
-        .setDebugRadius(0.15);
-
-      // Temporary test light
-      const testLight = new Light(LightType.POINT)
-        .setPosition(0, 10, -5)
-        .setColor(1.0, 1.0, 1.0)
-        .setIntensity(2.0)
-        .setRange(15.0);
-
-      gLighting.addLight(testLight);
-
-      // Warm point light
-      const warmLight = new Light(LightType.POINT)
-        .setPosition(-5, 2, -5)
-        .setColor(1.0, 0.35, 0.1)
-        .setIntensity(3.0)
-        .setRange(12.0);
-
-      gLighting.addLight(warmLight);
-
-
-      // Cool point light
-      const coolLight = new Light(LightType.POINT)
-        .setPosition(5, 2, -5)
-        .setColor(0.15, 0.35, 1.0)
-        .setIntensity(3.0)
-        .setRange(12.0);
-
-      gLighting.addLight(coolLight);
-
-      // Directional moonlight
-      const moonLight = new Light(LightType.DIRECTIONAL)
-        .setDirection(-0.4, -1.0, -0.3)
-        .setColor(0.35, 0.45, 0.8)
-        .setIntensity(0.3);
-
-      gLighting.addLight(moonLight);
-
-      // Disable/Enable point lights
-      testLight.setEnabled(true);
-      warmLight.setEnabled(true);
-      coolLight.setEnabled(true);
-
-      // Disable/Enable directional lights
-      moonLight.setEnabled(true);
-
-      // Hide the debug shpere (Warm Point)
-      gLighting.lights[1].setVisible(true);
-
-      // Hide the debug shpere (White/Test Point)
-      gLighting.lights[0].setVisible(true);
-
-      const floor = Environment.createFloor(gl, 100);
-
-      floor.useGrid = true;
-
-      floor.material
-        .setSpecularStrength(0.05)
-        .setShininess(8);
-
-      gModels.push(floor);
-
-      // Create zombie
-      const zombie = new Monster("zombie");
-      zombie.setPosition(0, 0, 0);
-      gMonsters.push(zombie);
-      gModels.push(zombie.createModel(gl));
+        
+        const floor = Environment.createFloor(gl, 100);
+        floor.useGrid = true;
+        floor.material
+            .setSpecularStrength(0.05)
+            .setShininess(8);
+        gModels.push(floor);
 
       // Procedural tree — trunks and branches only.
       function spawnTree(presetName) {
@@ -187,9 +218,23 @@
           if (i !== -1) gModels.splice(i, 1);
         }
 
-        const params = Object.assign({}, TreePresets[presetName], {
-          origin: new Vector3(0, 0, -8)
-        });
+        // Initialize shockwave
+        gShockwave = new Shockwave(gl);
+
+        // Create boss
+        gBoss = new Boss(gShockwave);
+
+        gBoss.setPosition(0, 0, -5);
+
+        gMonsters.push(gBoss);
+        gModels.push(gBoss.createModel(gl));
+
+        // Procedural tree — trunks and branches only.
+        function spawnTree(presetName) {
+          if (gTree) {
+            const i = gModels.indexOf(gTree);
+            if (i !== -1) gModels.splice(i, 1);
+          }
 
         gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
         gModels.push(gTree);
@@ -292,26 +337,31 @@
         }
       }
 
-      for (const model of gModels) {
-        gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
-      }
+        // Render boss shockwave
+        gShockwave.render(gShader, gLighting);
 
-      gLighting.renderDebug(gShader);
+        gLighting.renderDebug(gShader);
+
+        if (gGameState.isPlaying()) {
+          gRevolver.update(step);
+          gRevolver.animate(step, walking);
+        }
+
+        gl.clear(gl.DEPTH_BUFFER_BIT);
 
       gRevolver.update(step);
       gRevolver.animate(step, walking);
       gl.clear(gl.DEPTH_BUFFER_BIT);
 
-      gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(), (part) => gLighting.applyMaterial(gShader, part));
-
-      updateHUD();
+        updateHUD();
+        gGameUI.updateDamage();
     }
-  </script>
-</head>
-
-<body>
-  <div id="canvasContainer">
-    <canvas id="glcanvas"></canvas>
+    </script>
+  </head>
+  <body>
+    <div id="canvasContainer">
+      <canvas id="glcanvas"></canvas>
+      <div id="damageVignette"></div>
 
     <div id="hud">
       <div id="crosshair">+</div>
@@ -324,7 +374,65 @@
         </div>
       </div>
     </div>
-  </div>
-</body>
+    <div id="startMenu" class="game-menu">
+      <div class="menu-panel">
+        <h1>Game</h1>
 
+        <div class="menu-controls">
+          <h2>Controls</h2>
+          <p><kbd>WASD</kbd><span>Move</span></p>
+          <p><kbd>Mouse</kbd><span>Look around</span></p>
+          <p><kbd>Space</kbd><span>Jump</span></p>
+          <p><kbd>Left Click</kbd><span>Fire</span></p>
+          <p><kbd>Esc</kbd><span>Pause</span></p>
+        </div>
+
+        <button id="startButton">Start Game</button>
+        <button id="startSettingsButton">Settings</button>
+      </div>
+    </div>
+    <div id="pauseMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>Game Paused</h1>
+
+        <button id="resumeButton">Resume</button>
+        <button id="pauseSettingsButton">Settings</button>
+        <button id="restartButton">Restart</button>
+      </div>
+    </div>
+    <div id="deathMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>You Died</h1>
+
+        <button id="retryButton">Try Again</button>
+        <button id="mainMenuButton">Main Menu</button>
+      </div>
+    </div>
+    <div id="settingsMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>Settings</h1>
+
+        <div class="setting">
+          <label for="sensitivitySlider">
+            Mouse Sensitivity
+            <span id="sensitivityValue">100%</span>
+          </label>
+          <input type="range" id="sensitivitySlider"
+            min="25" max="250" step="5" value="100">
+        </div>
+
+        <div class="setting">
+          <label for="brightnessSlider">
+            Brightness
+            <span id="brightnessValue">100%</span>
+          </label>
+          <input type="range" id="brightnessSlider"
+            min="50" max="200" step="5" value="100">
+        </div>
+
+        <button id="resetSettingsButton">Restore Defaults</button>
+        <button id="settingsBackButton">Back</button>
+      </div>
+    </div>
+  </body>
 </html>
