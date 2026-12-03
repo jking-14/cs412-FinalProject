@@ -65,6 +65,9 @@ class GameStateManager {
     gRevolver.idleTime = 0;
     gRevolver.walkTime = 0;
     gRevolver.walkBlend = 0;
+    gRevolver.stillTime = 0;
+    gRevolver.spinTime = 0;
+    gRevolver.spinning = false;
     gRevolver.animate(0, false);
 
     this.state = GameState.PLAYING;
