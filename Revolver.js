@@ -75,6 +75,8 @@ class Revolver {
         const steel = new Material("steel").setDiffuse(0.45).setSpecularColor(0.9, 0.95, 1.0).setSpecularStrength(1.5).setShininess(96);
         const darkSteel = new Material("dark steel").setDiffuse(0.5).setSpecularStrength(0.8).setShininess(48);
         const wood = new Material("wood").setDiffuse(0.9).setSpecularStrength(0.12).setShininess(12);
+        const brass = new Material("antique brass").setDiffuse(0.5).setSpecularColor(1.0,0.82,0.45).setSpecularStrength(1.3).setShininess(80);
+        const walnut = new Material("walnut").setDiffuse(0.8).setSpecularStrength(0.25).setShininess(24);
 
         const root = Primitives.Cube.createModel(gl).setScale(0.09, 0.12, 0.20).setColor(0.28, 0.30, 0.33).setMaterial(darkSteel);
 
@@ -88,13 +90,28 @@ class Revolver {
 
         root.addChild(cylinder);
 
-        const grip = Primitives.Cube.createModel(gl).setScale(0.085, 0.19, 0.10).setPosition(0, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.32, 0.17, 0.08).setMaterial(wood);
+        const grip = Primitives.Cube.createModel(gl).setScale(0.085, 0.19, 0.10).setPosition(0, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.22, 0.10, 0.045).setMaterial(wood);
 
         root.addChild(grip);
 
         const sight = Primitives.Cube.createModel(gl).setScale(0.015, 0.025, 0.025).setPosition(0, 0.085, -0.35).setColor(0.12, 0.12, 0.14).setMaterial(darkSteel);
 
         root.addChild(sight);
+
+        for (const side of [-1, 1]) {
+
+            const panel = Primitives.Sphere.createModel(gl, 1, 16, 24).setScale(0.018, 0.089, 0.47).setPosition(side * 0.037, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.25, 0.105, 0.045).setMaterial(walnut);
+
+            root.addChild(panel);
+
+            const emblem = Primitives.Sphere.createModel(gl, 1, 12, 20).setScale(0.005, 0.018, 0.018).setPosition(side * 0.055, -0.105, 0.08).setColor(0.73, 0.49, 0.19).setMaterial(brass);
+
+            root.addChild(emblem);
+
+            const inlay = Primitives.Sphere.createModel(gl, 1, 12, 16).setScale(0.003, 0.008, 0.008).setPosition(side * 0.060, -0.105, 0.08).setColor(0.30, 0.17, 0.07).setMaterial(darkSteel);
+
+            root.addChild(inlay);
+        }
 
         root.setPosition(this.baseX, this.baseY, this.baseZ);
         root.setRotation(this.basePitch, this.baseYaw, this.baseRoll);
