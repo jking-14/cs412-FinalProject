@@ -105,11 +105,6 @@ function GLInstance(canvasId) {
     }
 
     gl.fLoadTexture = function (name, img, doYFlip) {
-
-        if (this.mTextureCache[name]) {
-            return this.mTextureCache[name];
-        }
-
         const tex = this.createTexture();
         if (doYFlip) {
             this.pixelStorei(this.UNPACK_FLIP_Y_WEBGL, true);
