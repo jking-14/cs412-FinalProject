@@ -210,4 +210,17 @@ class Ghost extends Monster {
             );
         }
     }
+
+    update(dt, player) {
+        if (player) {
+            const p = player.camera.position;
+            const dx = p.x - this.position.x;
+            const dz = p.z - this.position.z;
+
+            if (dx !== 0 || dz !== 0) {
+                this.setHeading(Math.atan2(dx, dz) * 180 / Math.PI);
+            }
+        }
+        super.update(dt, player);
+    }
 }

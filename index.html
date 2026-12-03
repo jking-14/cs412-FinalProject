@@ -67,6 +67,17 @@
     <script src="camera.js"></script>
     <script src="Monster.js"></script>
     <script src="ghost.js"></script>
+    // Zombie
+
+    <script src="zombie/ZombieConfig.js"></script>
+    <script src="zombie/ZombieHelpers.js"></script>
+    <script src="zombie/ZombieKit.js"></script>
+    <script src="zombie/ZombieModel.js"></script>
+    <script src="zombie/ZombieClip.js"></script>
+    <script src="zombie/ZombieBVH.js"></script>
+    <script src="zombie/ZombieAnimator.js"></script>
+    <script src="zombie/ZombieAnimations.js"></script>
+
     <script src="Shockwave.js"></script>
     <script src="Boss.js"></script>
     <script src="player.js"></script>
@@ -77,6 +88,37 @@
     <script src="lighting/lighting_debug.js"></script>
     <script src="lighting/lighting_system.js"></script>
     <script src="lighting/lighting_shaders.js"></script>
+    <!-- Rooms and the level maker -->
+    <script src="graveyard/GraveyardConfig.js"></script>
+    <script src="graveyard/GraveyardHelpers.js"></script>
+    <script src="graveyard/GraveyardKit.js"></script>
+    <script src="graveyard/SpookyTree.js"></script>
+    <script src="graveyard/Gravestone.js"></script>
+    <script src="graveyard/SpikedFence.js"></script>
+    <script src="graveyard/GraveyardRoom.js"></script>
+    <script src="dungeon/DungeonConfig.js"></script>
+    <script src="dungeon/DungeonHelpers.js"></script>
+    <script src="dungeon/DungeonKit.js"></script>
+    <script src="dungeon/StoneArch.js"></script>
+    <script src="dungeon/Chain.js"></script>
+    <script src="dungeon/Lantern.js"></script>
+    <script src="dungeon/CeilingHole.js"></script>
+    <script src="dungeon/DungeonShell.js"></script>
+    <script src="dungeon/Doorway.js"></script>
+    <script src="dungeon/PrisonCell.js"></script>
+    <script src="dungeon/Workbench.js"></script>
+    <script src="dungeon/ChainRail.js"></script>
+    <script src="dungeon/WorkTable.js"></script>
+    <script src="dungeon/WoodenWheel.js"></script>
+    <script src="dungeon/PlankStack.js"></script>
+    <script src="dungeon/Crate.js"></script>
+    <script src="dungeon/Barrel.js"></script>
+    <script src="dungeon/RubblePile.js"></script>
+    <script src="dungeon/DungeonRoom.js"></script>
+    <script src="wall.js"></script>
+    <script src="Rooms.js"></script>
+    <script src="LevelBlock.js"></script>
+    <script src="LevelMaker.js"></script>
     <!-- Game State & Menus-->
     <script src="game_state.js"></script>
     <script src="game_ui.js"></script>
@@ -86,6 +128,12 @@
       var gMonsters = [];
       var gBoss;
       var gShockwave;
+      // Level generation
+      var gLevel = null;
+      var FAR_PLANE = 800;
+      var WALL_HEIGHT = 6;
+      var WALK_DRAW_DISTANCE = 30;
+      var MAX_WISPS = 12;
 
       var gCamera, gPlayer;
       //var gColorLocation;
@@ -100,97 +148,59 @@
         gl.clearColor(0.03, 0.04, 0.07, 1.0);
 
         gCamera = new Camera();
-        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height, FAR_PLANE);
 
         gPlayer = new Player(gCamera, gl.canvas);
         gGameUI = new GameUI(gPlayer.canvas);
         gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
 
-        // Initialize lighting system
+        // Walls, fences, trees and gravestones block the player.
+        var baseCheck = gPlayer.checkCollision.bind(gPlayer);
+        gPlayer.checkCollision = function (position) {
+          if (baseCheck(position)) return true;
+          return gLevel !== null && gLevel.collidesWithBox(gPlayer.getHitbox(position));
+        };
+
+        // Night-time lighting
         gLighting = new LightingSystem(gl);
         gLighting
             .setEnabled(true)
-            .setAmbientColor(1.0, 1.0, 1.0)
-            .setAmbientIntensity(0.05)
-            .setDebugMode(true)
-            .setDebugRadius(0.15);
+            .setAmbientColor(0.55, 0.6, 1.0)
+            .setAmbientIntensity(0.08)
+            .setDebugMode(false);
+
+        gMoon = new Light(LightType.DIRECTIONAL)
+            .setDirection(-0.5, -0.8, -0.45)   // lower moon so wall faces catch light
+            .setColor(0.65, 0.72, 1.0)
+            .setIntensity(0.35);
           
         // Atmospheric fog
         gLighting
             .setFogEnabled(true)
             .setFogColor(0.03, 0.04, 0.07)
-            .setFogDensity(0.03);
+            .setFogDensity(0.08);
 
         // Low-level ground fog
         gLighting
             .setGroundFogEnabled(true)
             .setGroundFogColor(0.20, 0.23, 0.27)
-            .setGroundFogDensity(1.2)
+            .setGroundFogDensity(1.5)
             .setGroundFogHeight(0.7)
             .setGroundFogBase(0.0);
 
-        // Temporary test light
-        const testLight = new Light(LightType.POINT)
-            .setPosition(0, 10, -5)
-            .setColor(1.0, 1.0, 1.0)
-            .setIntensity(2.0)
-            .setRange(15.0);
+        // Ground under / around the maze
+        var outside = Environment.createFloor(gl, 1000);
+        outside.setPosition(0, -0.02, 0).setColor(0.08, 0.09, 0.08);
+        outside.material.setSpecularStrength(0.0);
+        gModels.push(outside);
 
-        gLighting.addLight(testLight);
-
-        // Warm point light
-        const warmLight = new Light(LightType.POINT)
-            .setPosition(-5, 2, -5)
-            .setColor(1.0, 0.35, 0.1)
-            .setIntensity(3.0)
-            .setRange(12.0);
-
-        gLighting.addLight(warmLight);
-
-        // Cool point light
-        const coolLight = new Light(LightType.POINT)
-            .setPosition(5, 2, -5)
-            .setColor(0.15, 0.35, 1.0)
-            .setIntensity(3.0)
-            .setRange(12.0);
-
-        gLighting.addLight(coolLight);
-
-        // Directional moonlight
-        const moonLight = new Light(LightType.DIRECTIONAL)
-            .setDirection(-0.4, -1.0, -0.3)
-            .setColor(0.35, 0.45, 0.8)
-            .setIntensity(0.3);
-
-        gLighting.addLight(moonLight);
-
-        // Disable/Enable point lights
-        testLight.setEnabled(true);
-        warmLight.setEnabled(true);
-        coolLight.setEnabled(true);
-
-        // Disable/Enable directional lights
-        moonLight.setEnabled(true);
-
-        // Hide the debug shpere (Warm Point)
-        gLighting.lights[1].setVisible(true);
-
-        // Hide the debug shpere (White/Test Point)
-        gLighting.lights[0].setVisible(true);
-
-        
-        const floor = Environment.createFloor(gl, 100);
-        floor.useGrid = true;
-        floor.material
-            .setSpecularStrength(0.05)
-            .setShininess(8);
-        gModels.push(floor);
+        generateLevel();
 
         // Create zombie
-        const zombie = new Monster("zombie");
-        zombie.setPosition(0, 0, 0);
+        const zombie = new Zombie(gl, { height: 1.95, position: [0, 0, 0], heading: 0 });
         gMonsters.push(zombie);
         gModels.push(zombie.createModel(gl));
+        zombie.play(ZombieAnimations.shamble());
 
         // Initialize shockwave
         gShockwave = new Shockwave(gl);
@@ -220,6 +230,65 @@
         
         gRenderLoop = new RenderLoop(onRender).start();
       });
+
+      // ---------------------------------------------------------------------
+      // Level generation
+      // ---------------------------------------------------------------------
+      function generateLevel() {
+        var numBlocks = 9;
+        var blockSize = 12;
+
+        // 1) Prim's algorithm decides which blocks are walls and which are
+        //    graveyards (RoomType.GRAVEYARD is the only open room type here).
+        var grid = primsLevelMaker(numBlocks, "easy", gl);
+
+        // 2) Build the geometry for every block.
+        gLevel = buildLevel(grid, gl, {
+          blockSize: blockSize,
+          wallHeight: WALL_HEIGHT
+        });
+
+        // Start in the middle of a random graveyard
+        gPlayer.spawnPlayerAtStart(gLevel);
+
+        var walls = gLevel.rooms.filter(function (r) { return r.isWall; }).length;
+
+        gl.canvas.focus();
+      }
+
+      // ---------------------------------------------------------------------
+      // Rendering
+      // ---------------------------------------------------------------------
+
+      // Moon + the closest wisps, re-picked every frame.
+      function updateLights() {
+        gLighting.clearLights();
+        gLighting.addLight(gMoon);
+        var p = gCamera.position;
+        var nearest = gLevel.lights.slice().sort(function (a, b) {
+          return dist2(a.position, p) - dist2(b.position, p);
+        });
+        for (var i = 0; i < Math.min(MAX_WISPS, nearest.length); i++) {
+          gLighting.addLight(nearest[i]);
+        }
+      }
+
+      function dist2(a, b) {
+        var dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        return dx * dx + dy * dy + dz * dz;
+      }
+
+      // Skip rooms that are too far away or completely behind the camera
+      // (walk mode only). Each graveyard is hundreds of parts, so this keeps
+      // the frame rate up in big mazes.
+      function roomVisible(room, front) {
+        var dx = room.origin[0] - gCamera.position.x;
+        var dz = room.origin[2] - gCamera.position.z;
+        var d = Math.sqrt(dx * dx + dz * dz);
+        var radius = room.size * 0.75;
+        if (d - radius > WALK_DRAW_DISTANCE) return false;
+        return dx * front.x + dz * front.z > -radius;
+      }
 
     function updateHUD() {
       const healthPercent =
@@ -296,6 +365,10 @@
           // Update shockwave animation
           gShockwave.update(step);
 
+          // Update tree sway and wisps
+          gLevel.update(step);
+          updateLights();
+
           // Update monsters and boss
           for (const monster of gMonsters) {
             if (!monster.isDead()) monster.update(step, gPlayer);
@@ -314,8 +387,17 @@
           }
         }
 
-        for (const model of gModels) {
-            gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+        var applyMaterial = function (part) { gLighting.applyMaterial(gShader, part); };
+        for (var i = 0; i < gModels.length; i++) {
+          gShader.renderModel(gModels[i], null, applyMaterial);
+        }
+
+        var front = gCamera.getFlatFront();
+        for (var r = 0; r < gLevel.rooms.length; r++) {
+          var room = gLevel.rooms[r];
+          if (room.root && roomVisible(room, front)) {
+            gShader.renderModel(room.root, null, applyMaterial);
+          }
         }
 
         // Render boss shockwave

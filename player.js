@@ -183,5 +183,27 @@ class Player {
     }
     return false;
   }
+  // Places the player in the middle of a random open block. Used at level
+  // generation and on restart. Falls back to the origin if no level exists.
+  spawnPlayerAtStart(gLevel) {
+    if (!gLevel) {
+      gCamera.position.set(0, this.eyeHeight, 5);
+      gCamera.spin = 0;
+      gCamera.elevation = 0;
+      return;
+    }
+
+    var open = gLevel.openBlocks();
+    var start = open[Math.floor(Math.random() * open.length)];
+    var c = gLevel.blockCenter(start.row, start.col);
+
+    gCamera.position.set(c[0], this.eyeHeight, c[2]);
+    gCamera.spin = 0;
+    gCamera.elevation = 0;
+
+    // Reset jump/movement state so the spawn is clean.
+    gPlayer.verticalVelocity = 0;
+    gPlayer.isGrounded = true;
+  }
 
 }

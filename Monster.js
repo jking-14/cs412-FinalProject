@@ -237,13 +237,27 @@ class Monster {
         }
     }
 
+    setHeading(deg) { 
+        this.model.transform.jointRotation.set(0, deg, 0); 
+        return this; 
+    }
+
+    getHeading() { 
+        return this.model.transform.jointRotation.y; 
+    }
+
     update(dt, player) {
         this.updateFlash(dt);
         this.attackTimer = Math.max(0, this.attackTimer - dt);
 
+        if (!player) {
+            this.animateModel(dt);
+            return this;
+        }
+        
         if (this.touchesPlayer(player)) {
             if (this.attackTimer === 0) {
-                player.takeDamage(10);
+                player.takeDamage(this.damage);
                 this.attackTimer = this.attackCooldown;
             }
 
@@ -258,6 +272,10 @@ class Monster {
 
         // Distance from the player
         const distance = Math.sqrt(dx * dx + dz * dz);
+
+        if (dx !== 0 || dz !== 0) {
+            this.setHeading(Math.atan2(dx, dz) * 180 / Math.PI);
+        }
 
         // Stop when close to the player
         if (distance === 0.0) {
@@ -279,6 +297,7 @@ class Monster {
         );
 
         this.animateModel(dt);
+        return this;
     }
 
     // "Abstract" methods

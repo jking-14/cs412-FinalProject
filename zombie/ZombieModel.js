@@ -92,7 +92,7 @@
 //   z.setJointQuaternion("neck", [x, y, z, w]);
 //   z.setRootOffset([0, -0.05, 0]);                   // meters
 //
-class Zombie {
+class Zombie extends Monster{
     // opts:
     //   height    meters from sole to top of head (default 1.95)
     //   position  [x, y, z] where it stands
@@ -102,7 +102,11 @@ class Zombie {
     //             0 / 1 / 2: that skin, "painted": our procedural texture
     //   glowEyes  true = draw the glowing pupils (default: painted skin only)
     constructor(gl, opts) {
+        // Zombie monster
+        super("zombie");
+
         opts = opts || {};
+
         var kit = this.kit = ZombieKit.get(gl);
         this.height = opts.height || ZB_CONFIG.defaultHeight;
 
@@ -241,24 +245,35 @@ class Zombie {
 
         // Every zombie owns a player for motion clips (ZombieAnimator.js).
         this.animator = new ZombieAnimator(this);
+
+
+        // Compatability with Monster
+        this.hbWidth = 0.6 * this.rootScale;
+        this.hbHeight = this.height;
+        this.hbDepth = 0.6 * this.rootScale;
+        this.model = this.root;
+        const jointTranslation = this.root.transform.jointTranslation;
+        this.position =  {
+            x: jointTranslation.x,
+            y: jointTranslation.y,
+            z: jointTranslation.z
+        }
+        this.tint = opts.tint || [1, 1, 1];
     }
 
     // ---- placement (game logic) ------------------------------------------
-    setPosition(x, y, z) { this.root.transform.jointTranslation.set(x, y, z); return this; }
-    getPosition() { return this.root.transform.jointTranslation; }
-    setHeading(deg) { this.root.transform.jointRotation.set(0, deg, 0); return this; }
-    getHeading() { return this.root.transform.jointRotation.y; }
+    setPosition(x, y, z) { 
+        super.setPosition(x, y, z);
+        this.root.transform.jointTranslation.set(x, y, z); 
+        return this; 
+    }
 
-    // Axis-aligned hitbox around the zombie's feet position (same shape as
-    // Player.getHitbox / Monster hitboxes: center x/z, bottom y).
-    getHitbox() {
-        var p = this.getPosition();
-        var half = 0.3 * this.rootScale;
-        return {
-            minX: p.x - half, maxX: p.x + half,
-            minY: p.y, maxY: p.y + this.height,
-            minZ: p.z - half, maxZ: p.z + half
-        };
+    getPosition() { 
+        return this.root.transform.jointTranslation;
+    }
+
+    createModel(gl) {
+        return this.root;
     }
 
     // ---- skeleton access ------------------------------------------------
@@ -342,5 +357,17 @@ class Zombie {
 
     // ---- animation shortcuts ----------------------------------------------
     play(clip, opts) { this.animator.play(clip, opts); return this; }
-    update(dt) { this.animator.update(dt); return this; }
+    animateModel(dt) { 
+        this.animator.update(dt); 
+        return this; 
+    }
+
+    updateFlash(dt) {
+        this.hitFlash = Math.max(0, this.hitFlash - dt);
+        var c = this.hitFlash > 0 ? [1.0, 0.1, 0.1] : this.tint;
+        for (var name in this.parts) {
+            if (name.indexOf("eye.") === 0) continue;
+            this.parts[name].color.set(c[0], c[1], c[2]);
+        }
+    }
 }
