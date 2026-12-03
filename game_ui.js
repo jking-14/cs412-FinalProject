@@ -11,6 +11,17 @@ class GameUI {
     this.mainMenuButton = document.getElementById("mainMenuButton");
     this.damageVignette = document.getElementById("damageVignette");
     this.previousHealth = gPlayer.health;
+    this.settingsMenu = document.getElementById("settingsMenu");
+    this.startSettingsButton = document.getElementById("startSettingsButton");
+    this.pauseSettingsButton = document.getElementById("pauseSettingsButton");
+    this.settingsBackButton = document.getElementById("settingsBackButton");
+    this.resetSettingsButton = document.getElementById("resetSettingsButton");
+    this.sensitivitySlider = document.getElementById("sensitivitySlider");
+    this.sensitivityValue = document.getElementById("sensitivityValue");
+    this.brightnessSlider = document.getElementById("brightnessSlider");
+    this.brightnessValue = document.getElementById("brightnessValue");
+    this.settingsOpen = false;
+    this.defaultSensitivity = gPlayer.sensitivity;
     this.initControls();
     this.update();
   }
@@ -44,12 +55,42 @@ class GameUI {
     document.addEventListener("pointerlockchange", () => {
       this.update();
     });
+
+    this.startSettingsButton.addEventListener("click", () => {
+      this.settingsOpen = true;
+      this.update();
+    });
+
+    this.pauseSettingsButton.addEventListener("click", () => {
+      this.settingsOpen = true;
+      this.update();
+    });
+
+    this.settingsBackButton.addEventListener("click", () => {
+      this.settingsOpen = false;
+      this.update();
+    });
+
+    this.sensitivitySlider.addEventListener("input", () => {
+      this.applySettings();
+    });
+
+    this.brightnessSlider.addEventListener("input", () => {
+      this.applySettings();
+    });
+
+    this.resetSettingsButton.addEventListener("click", () => {
+      this.sensitivitySlider.value = 100;
+      this.brightnessSlider.value = 100;
+      this.applySettings();
+    });
   }
 
   update() {
     this.startMenu.classList.toggle("hidden", gGameState.state !== GameState.START);
     this.pauseMenu.classList.toggle("hidden", gGameState.state !== GameState.PAUSED);
     this.deathMenu.classList.toggle("hidden", gGameState.state !== GameState.DEAD);
+    this.settingsMenu.classList.toggle("hidden", !this.settingsOpen);
   }
 
   updateDamage() {
@@ -60,5 +101,14 @@ class GameUI {
     }
 
     this.previousHealth = gPlayer.health;
+  }
+
+  applySettings() {
+    const sensitivity = Number(this.sensitivitySlider.value);
+    const brightness = Number(this.brightnessSlider.value);
+    gPlayer.sensitivity = this.defaultSensitivity * (sensitivity / 100);
+    this.canvas.style.filter = `brightness(${brightness}%)`;
+    this.sensitivityValue.textContent = sensitivity + "%";
+    this.brightnessValue.textContent = brightness + "%";
   }
 }

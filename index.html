@@ -78,7 +78,7 @@
     <script src="lighting/lighting_debug.js"></script>
     <script src="lighting/lighting_system.js"></script>
     <script src="lighting/lighting_shaders.js"></script>
-    <!-- Game State & Menu-->
+    <!-- Game State & Menus-->
     <script src="game_state.js"></script>
     <script src="game_ui.js"></script>
     <script>
@@ -347,6 +347,7 @@
         </div>
 
         <button id="startButton">Start Game</button>
+        <button id="startSettingsButton">Settings</button>
       </div>
     </div>
     <div id="pauseMenu" class="game-menu hidden">
@@ -354,7 +355,7 @@
         <h1>Game Paused</h1>
 
         <button id="resumeButton">Resume</button>
-        <button id="settingsButton">Settings</button>
+        <button id="pauseSettingsButton">Settings</button>
         <button id="restartButton">Restart</button>
       </div>
     </div>
@@ -364,6 +365,32 @@
 
         <button id="retryButton">Try Again</button>
         <button id="mainMenuButton">Main Menu</button>
+      </div>
+    </div>
+    <div id="settingsMenu" class="game-menu hidden">
+      <div class="menu-panel">
+        <h1>Settings</h1>
+
+        <div class="setting">
+          <label for="sensitivitySlider">
+            Mouse Sensitivity
+            <span id="sensitivityValue">100%</span>
+          </label>
+          <input type="range" id="sensitivitySlider"
+            min="25" max="250" step="5" value="100">
+        </div>
+
+        <div class="setting">
+          <label for="brightnessSlider">
+            Brightness
+            <span id="brightnessValue">100%</span>
+          </label>
+          <input type="range" id="brightnessSlider"
+            min="50" max="200" step="5" value="100">
+        </div>
+
+        <button id="resetSettingsButton">Restore Defaults</button>
+        <button id="settingsBackButton">Back</button>
       </div>
     </div>
   </body>

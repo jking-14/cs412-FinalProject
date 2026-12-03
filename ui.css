@@ -115,3 +115,20 @@
     opacity: 0;
   }
 }
+
+.setting {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.setting label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.setting input[type="range"] {
+  width: 100%;
+  cursor: pointer;
+  accent-color: #aaa;
+}
