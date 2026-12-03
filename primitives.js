@@ -1,118 +1,5 @@
 var Primitives = {};
 
-// An attachment is stored in the primitive's local space. "rotation" is the
-// child rotation in degrees that points the child's +Y along the outward
-// normal, using the same rotateX -> rotateY -> rotateZ order as Transform.
-function fMakeAttachment(x, y, z, nx, ny, nz) {
-    var normal = new Vector3(nx, ny, nz).normalize();
-    return {
-        position: new Vector3(x, y, z),
-        normal: normal,
-        rotation: new Vector3(
-            Math.atan2(nz, ny) * 180 / Math.PI,
-            0,
-            Math.atan2(-nx, Math.sqrt(ny * ny + nz * nz)) * 180 / Math.PI
-        )
-    };
-}
-
-function meshWithAttachments(mesh, attachments) {
-    mesh.attachments = attachments;
-    return mesh;
-}
-
-// Joint rotation in the same Rx * Ry * Rz order Transform uses. A fixed
-// orientation offset is applied before the animated joint rotation.
-function fJointRotation(transform) {
-    var fixed = transform.fixedRotation,
-        joint = transform.jointRotation,
-        d = Transform.deg2Rad;
-
-    return new Matrix4()
-        .rotateX(fixed.x * d)
-        .rotateY(fixed.y * d)
-        .rotateZ(fixed.z * d)
-        .rotateX(joint.x * d)
-        .rotateY(joint.y * d)
-        .rotateZ(joint.z * d).raw;
-}
-
-// Attachment position in the node's joint frame, before joint rotation.
-// Mesh offset and scale apply here; the node's own joint translation does not.
-function fAttachmentInJoint(transform, attachment) {
-    var local = new Matrix4().reset()
-        .vtranslate(transform.meshOffset)
-        .vscale(transform.meshScale);
-
-    var out = new Float32Array(4);
-    Matrix4.transformVec4(
-        out,
-        [attachment.position.x, attachment.position.y, attachment.position.z, 1],
-        local.raw
-    );
-
-    return new Vector3(out[0], out[1], out[2]);
-}
-
-// Extract Euler angles in the same Rx * Ry * Rz order Transform uses.
-// Tree.rotationFromDirection already has the non-gimbal case; this version
-// also handles ry = +/-90 degrees.
-function fMatrixToEulerDeg(m) {
-    var ry = Math.asin(Math.max(-1, Math.min(1, m[8])));
-    var cy = Math.cos(ry);
-    var rx = 0, rz = 0;
-
-    if (Math.abs(cy) > 1e-6) {
-        rx = Math.atan2(-m[9], m[10]);
-        rz = Math.atan2(-m[4], m[0]);
-    } else if (m[8] > 0) {
-        rx = Math.atan2(m[1], m[5]);
-    } else {
-        rx = -Math.atan2(m[1], m[5]);
-    }
-
-    return new Vector3(
-        rx * Transform.rad2Deg,
-        ry * Transform.rad2Deg,
-        rz * Transform.rad2Deg
-    );
-}
-
-var FACE_TO_FACE_FLIP = new Matrix4().rotateX(Math.PI).raw;
-
-// Put child's attachment B at parent's attachment A. Attachment rotations
-// point outward, so the default flip makes the two outward normals oppose.
-// Pass false to align both frames in the same direction instead.
-Primitives.fAttachAt = function (parent, parentName, child, childName, faceToFace) {
-    var A = parent.mesh.attachments[parentName];
-    var B = child.mesh.attachments[childName];
-
-    // Both attachment points are expressed in their node's joint frame. The
-    // child's joint translation is whatever closes the gap after its rotation.
-    var aInParentJoint = fAttachmentInJoint(parent.transform, A);
-    var bInChildJoint = fAttachmentInJoint(child.transform, B);
-
-    var rotatedB = new Float32Array(4);
-    Matrix4.transformVec4(
-        rotatedB,
-        [bInChildJoint.x, bInChildJoint.y, bInChildJoint.z, 0],
-        fJointRotation(child.transform)
-    );
-
-    child.transform.jointTranslation.copy(
-        Vector3.subtract(
-            aInParentJoint,
-            new Vector3(rotatedB[0], rotatedB[1], rotatedB[2])
-        )
-    );
-
-    // Attachments are joint links, so both sides use the joint/mesh split.
-    parent.transform.enableJointFrames();
-    child.transform.enableJointFrames();
-    parent.addChild(child);
-    return child;
-}
-
 Primitives.Cube = class {
     static createModel(gl) {
         return new Model(Primitives.Cube.createMesh(gl, 1, 1, 1, 0, 0, 0));
@@ -181,14 +68,7 @@ Primitives.Cube = class {
 
         const name = "Cube_" + width + "_" + height + "_" + depth + "_" + x + "_" + y + "_" + z;
 		var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV, 4);
-		return meshWithAttachments(mesh, {
-            top:    fMakeAttachment(x, y1, z, 0, 1, 0),
-            bottom: fMakeAttachment(x, y0, z, 0, -1, 0),
-            front:  fMakeAttachment(x, y, z1, 0, 0, 1),
-            back:   fMakeAttachment(x, y, z0, 0, 0, -1),
-            left:   fMakeAttachment(x0, y, z, -1, 0, 0),
-            right:  fMakeAttachment(x1, y, z, 1, 0, 0),
-        });
+		return mesh;
     }
 }
 
@@ -244,14 +124,7 @@ Primitives.Sphere = class {
         }
 
         var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
-        return meshWithAttachments(mesh, {
-            top:    fMakeAttachment(0, radius, 0, 0, 1, 0),
-            bottom: fMakeAttachment(0, -radius, 0, 0, -1, 0),
-            front:  fMakeAttachment(0, 0, radius, 0, 0, 1),
-            back:   fMakeAttachment(0, 0, -radius, 0, 0, -1),
-            right:  fMakeAttachment(radius, 0, 0, 1, 0, 0),
-            left:   fMakeAttachment(-radius, 0, 0, -1, 0, 0)
-        });
+        return mesh;
     }
 }
 
@@ -345,16 +218,8 @@ Primitives.Cylinder = class {
             }
         }
 
-        var attachments = {
-            top: fMakeAttachment(x, y + halfH, z, 0, 1, 0),
-            bottom: fMakeAttachment(x, y - halfH, z, 0, -1, 0),
-            // The center is inside the solid, so use +Y (identity rotation)
-            // as the default orientation for anything snapped here.
-            center: fMakeAttachment(x, y, z, 0, 1, 0)
-        };
-
         var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
-        return meshWithAttachments(mesh, attachments);
+        return mesh;
     }
 }
 
@@ -444,22 +309,7 @@ Primitives.Tetrahedron = class {
             centroid[2] += vertex[2] / 4;
         }
 
-        var attachments = {
-            apex: fMakeAttachment(
-                vertices[0][0], vertices[0][1], vertices[0][2],
-                vertices[0][0] - centroid[0],
-                vertices[0][1] - centroid[1],
-                vertices[0][2] - centroid[2]
-            ),
-            baseCenter: fMakeAttachment(
-                (vertices[1][0] + vertices[2][0] + vertices[3][0]) / 3,
-                (vertices[1][1] + vertices[2][1] + vertices[3][1]) / 3,
-                (vertices[1][2] + vertices[2][2] + vertices[3][2]) / 3,
-                0, -1, 0
-            )
-        };
-
         var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
-        return meshWithAttachments(mesh, attachments);
+        return mesh;
     }
 }
