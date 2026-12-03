@@ -35,9 +35,7 @@ class GameStateManager {
     gPlayer.isGrounded = true;
 
     //camera
-    gCamera.position.set(0, gPlayer.eyeHeight, 5);
-    gCamera.spin = 0;
-    gCamera.elevation = 0;
+    gPlayer.spawnPlayerAtStart(gLevel);
 
     //monsters
     for (const monster of gMonsters) {
