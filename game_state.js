@@ -41,13 +41,26 @@ class GameStateManager {
 
     //monsters
     for (const monster of gMonsters) {
-      monster.setPosition(0, 0, 0);
-      monster.health = 100;
+      monster.setPosition(0, 0, monster === gBoss ? -5 : 0);
+      monster.health = monster.maxHealth || 100;
+      monster.hitFlash = 0;
+      monster.updateFlash(0);
+      if (!gModels.includes(monster.model)) gModels.push(monster.model);
+      if (monster === gBoss) {
+        monster.state = "idle";
+        monster.stateTimer = 0;
+        monster.slamTimer = monster.slamCooldown;
+        monster.groundY = 0;
+        monster.updateAppearance();
+      }
       monster.attackTimer = 0;
     }
 
+    gShockwave.active = false;
+
     //revolver
     gRevolver.timer = 0;
+    gRevolver.recoilTime = 0;
     gRevolver.active = false;
     gRevolver.idleTime = 0;
     gRevolver.walkTime = 0;

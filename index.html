@@ -164,44 +164,21 @@
             .setColor(0.35, 0.45, 0.8)
             .setIntensity(0.3);
 
-    #glcanvas {
-      display: block;
-    }
+        gLighting.addLight(moonLight);
 
-    #hud {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      font-family: Arial, sans-serif;
-      color: white;
-    }
+        // Disable/Enable point lights
+        testLight.setEnabled(true);
+        warmLight.setEnabled(true);
+        coolLight.setEnabled(true);
 
-    /* Crosshair */
-    #crosshair {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 28px;
-      color: white;
-    }
+        // Disable/Enable directional lights
+        moonLight.setEnabled(true);
 
-    /* Health display */
-    #healthHUD {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      padding: 12px;
-      background: rgba(0, 0, 0, 0.6);
-      border-radius: 5px;
-    }
+        // Hide the debug shpere (Warm Point)
+        gLighting.lights[1].setVisible(true);
 
-    #healthBar {
-      width: 200px;
-      height: 15px;
-      background: #444;
-      margin-top: 8px;
-    }
+        // Hide the debug shpere (White/Test Point)
+        gLighting.lights[0].setVisible(true);
 
         
         const floor = Environment.createFloor(gl, 100);
@@ -211,12 +188,11 @@
             .setShininess(8);
         gModels.push(floor);
 
-      // Procedural tree — trunks and branches only.
-      function spawnTree(presetName) {
-        if (gTree) {
-          const i = gModels.indexOf(gTree);
-          if (i !== -1) gModels.splice(i, 1);
-        }
+        // Create zombie
+        const zombie = new Monster("zombie");
+        zombie.setPosition(0, 0, 0);
+        gMonsters.push(zombie);
+        gModels.push(zombie.createModel(gl));
 
         // Initialize shockwave
         gShockwave = new Shockwave(gl);
@@ -236,28 +212,32 @@
             if (i !== -1) gModels.splice(i, 1);
           }
 
-        gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
-        gModels.push(gTree);
-      }
+          const params = Object.assign({}, TreePresets[presetName], {
+            origin: new Vector3(0, 0, -8)
+          });
 
-      spawnTree("oak");
+          gTree = Tree.create(gl, params, { color: [0.32, 0.20, 0.12] });
+          gModels.push(gTree);
+        }
 
-      const person = new Person(gl);
-      gModels.push(person);
+        spawnTree("oak");
 
-      gRevolver = new Revolver();
-      gRevolver.createModel(gl);
-      gl.canvas.addEventListener("mousedown", (e) => {
-        if (e.button === 0) shoot();
+        const person = new Person(gl);
+        gModels.push(person);
+
+        gRevolver = new Revolver();
+        gRevolver.createModel(gl);
+        gl.canvas.addEventListener("mousedown", (e) => {
+          if (e.button === 0) shoot();
+        });
+
+        window.addEventListener("resize", () => {
+          gl.fFitScreen(0.95, 0.9);
+          gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
+        });
+        
+        gRenderLoop = new RenderLoop(onRender).start();
       });
-
-      window.addEventListener("resize", () => {
-        gl.fFitScreen(0.95, 0.9);
-        gCamera.updateProjection(gl.canvas.width / gl.canvas.height);
-      });
-
-      gRenderLoop = new RenderLoop(onRender).start();
-    });
 
     function updateHUD() {
       const healthPercent =
@@ -281,6 +261,7 @@
     }
 
     function shoot() {
+      if (!gGameState.isPlaying()) return;
       // Ignore clicks outside pointer lock (this also covers the click that grabs the lock)
       if (document.pointerLockElement !== gl.canvas) return;
 
@@ -309,33 +290,51 @@
     }
 
     function onRender(dt) {
-      var step = Math.min(dt, 0.05);
-      //recording steps for gun sway and bob
-      const oldX = gCamera.position.x;
-      const oldZ = gCamera.position.z;
+        var step = Math.min(dt, 0.05);
+        //recording steps for gun sway and bob
+        const oldX = gCamera.position.x;
+        const oldZ = gCamera.position.z;
 
-      gPlayer.update(step);
-      const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
-      const walking = distanceMoved > 0.0001;
-      gCamera.updateView();
-
-      gLighting.update(dt); // Update lighting system
-      gl.fClear();
-      gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
-      gLighting.apply(gShader, gCamera); // Upload global lighting properties
-
-      // Update monsters
-      for (const monster of gMonsters) {
-        monster.update(Math.min(dt, 0.05), gPlayer);
-      }
-
-      for (let i = gMonsters.length - 1; i >= 0; i--) {
-        if (gMonsters[i].isDead()) {
-          const idx = gModels.indexOf(gMonsters[i].model);
-          if (idx !== -1) gModels.splice(idx, 1);
-          gMonsters.splice(i, 1);
+        if (gGameState.isPlaying()) {
+          gPlayer.update(step);
         }
-      }
+
+        const distanceMoved = Math.hypot(gCamera.position.x - oldX, gCamera.position.z - oldZ);
+        const walking = distanceMoved > 0.0001;
+        gCamera.updateView();
+      
+        gl.fClear();
+        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+        gLighting.apply(gShader, gCamera); // Upload global lighting properties
+
+        if (gGameState.isPlaying()) {
+          // Update lighting system
+          gLighting.update(dt);
+          
+          // Update shockwave animation
+          gShockwave.update(step);
+
+          // Update monsters and boss
+          for (const monster of gMonsters) {
+            if (!monster.isDead()) monster.update(step, gPlayer);
+          }
+
+          for (const monster of gMonsters) {
+            if (monster.isDead()) {
+              const idx = gModels.indexOf(monster.model);
+              if (idx !== -1) gModels.splice(idx, 1);
+            }
+          }
+
+          if (gPlayer.health <= 0) {
+            gGameState.die();
+            gGameUI.update();
+          }
+        }
+
+        for (const model of gModels) {
+            gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+        }
 
         // Render boss shockwave
         gShockwave.render(gShader, gLighting);
@@ -349,9 +348,7 @@
 
         gl.clear(gl.DEPTH_BUFFER_BIT);
 
-      gRevolver.update(step);
-      gRevolver.animate(step, walking);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+        gShader.renderModel(gRevolver.model, gCamera.getWorldMatrix(),(part) => gLighting.applyMaterial(gShader, part));
 
         updateHUD();
         gGameUI.updateDamage();
@@ -363,14 +360,15 @@
       <canvas id="glcanvas"></canvas>
       <div id="damageVignette"></div>
 
-    <div id="hud">
-      <div id="crosshair">+</div>
+      <div id="hud">
+        <div id="crosshair">+</div>
 
-      <div id="healthHUD">
-        Health: <span id="healthText">100 / 100</span>
+        <div id="healthHUD">
+          Health: <span id="healthText">100 / 100</span>
 
-        <div id="healthBar">
-          <div id="healthFill"></div>
+          <div id="healthBar">
+            <div id="healthFill"></div>
+          </div>
         </div>
       </div>
     </div>

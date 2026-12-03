@@ -167,6 +167,7 @@ class Player {
   checkCollision(position) {
     const playerBox = this.getHitbox(position);
     for (const monster of gMonsters) {
+            if (monster.isDead()) continue;
       const monsterBox = monster.getHitbox();
       // Check for overlap on all three axes
       if (playerBox.minX < monsterBox.maxX &&

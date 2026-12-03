@@ -6,7 +6,7 @@ class Monster {
         this.speed = 0;
         this.position = { x: 0, y: 0, z: 0 }; // Placeholder for the monster's position
 
-        this.hitflash = 0;
+        this.hitFlash = 0;
 
 
         // Dimensions of hitbox
@@ -213,9 +213,9 @@ class Monster {
                 let t2 = (hi - o) / d;
                 if (t1 > t2) {
                     [t1, t2] = [t2, t1]; 
-                    tMin = Math.max(tMin, t1); 
-                    tMax = Math.min(tMax, t2); 
                 }
+                tMin = Math.max(tMin, t1);
+                tMax = Math.min(tMax, t2);
                 if (tMin > tMax) return null;
             }
         }
@@ -233,7 +233,7 @@ class Monster {
         if (this.hitFlash > 0) {
             this.model.setColor(1.0, 0.1, 0.1);
         } else {
-            this.model.setColor(0.2, 0.7, 0.2);
+            this.model.setColor(...(this.sprite === "boss" ? [0.35, 0.08, 0.08] : [0.2, 0.7, 0.2]));
         }
     }
 
