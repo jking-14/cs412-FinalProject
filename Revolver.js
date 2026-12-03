@@ -143,6 +143,10 @@ class Revolver {
 
         this.recoilTime = this.recoilDuration;
 
+        this.stillTime = 0;
+        this.spinTime = 0;
+        this.spinning = false;
+
         return true;
     }
 
