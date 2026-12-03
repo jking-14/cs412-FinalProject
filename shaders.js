@@ -79,6 +79,7 @@ class Shader {
         }
         if (mesh.doBlending) {
             this.gl.enable(this.gl.BLEND);
+            this.gl.depthMask(false);
         }
 
         if (mesh.indexCount) {
@@ -92,6 +93,7 @@ class Shader {
             this.gl.enable(this.gl.CULL_FACE);
         }
         if (mesh.doBlending) {
+            this.gl.depthMask(true);
             this.gl.disable(this.gl.BLEND);
         }
 

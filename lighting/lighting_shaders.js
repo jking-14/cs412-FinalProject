@@ -63,6 +63,7 @@ uniform float uGroundFogBase;
 
 // Material properties
 uniform vec3 uColor;
+uniform float uOpacity;
 uniform float uDiffuseCoeff;
 uniform vec3 uSpecularColor;
 uniform float uSpecularStrength;
@@ -352,7 +353,7 @@ void main() {
 
     // Allow lighting to be disabled
     if (!uLightingEnabled) {
-        fragColor = vec4(applyFog(baseColor), 1.0);
+        fragColor = vec4(applyFog(baseColor), uOpacity);
         return;
     }
 
@@ -398,6 +399,6 @@ void main() {
     result += uEmissive;
 
     // Final fragment color
-    fragColor = vec4(applyFog(result), 1.0);
+    fragColor = vec4(applyFog(result), uOpacity);
 }
 `;
