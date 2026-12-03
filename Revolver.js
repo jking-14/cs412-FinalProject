@@ -100,7 +100,7 @@ class Revolver {
 
         for (const side of [-1, 1]) {
 
-            const panel = Primitives.Sphere.createModel(gl, 1, 16, 24).setScale(0.018, 0.089, 0.47).setPosition(side * 0.037, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.25, 0.105, 0.045).setMaterial(walnut);
+            const panel = Primitives.Sphere.createModel(gl, 1, 16, 24).setScale(0.018, 0.089, 0.047).setPosition(side * 0.037, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.25, 0.105, 0.045).setMaterial(walnut);
 
             root.addChild(panel);
 
