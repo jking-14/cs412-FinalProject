@@ -151,6 +151,8 @@ class Level {
         this.blockSize = o.blockSize;
         this.rooms = [];
         this.lights = [];
+        this.monsters = [];
+        this.startBlock = null;
 
         // The level is centered on the world origin. Rows run along +Z
         // (row 0 is the north edge), columns along +X (col 0 is the west edge).
@@ -231,5 +233,68 @@ class Level {
             if (block.room.collidesWithBox(box)) return true;
         }
         return false;
+    }
+
+    // Creates the monsters for every open room except the player's start room.
+    // Call after buildLevel(), once the player's start block is known. Every
+    // other open room is guaranteed at least one monster; the room's difficulty
+    // count only adds extras. Returns the monsters; the caller adds them to
+    // gMonsters / gModels.
+    populateMonsters(gl, startBlock) {
+        this.monsters = [];
+        const blocks = this.openBlocks();
+        const MAX_MONSTERS = Math.max(blocks.length, 24);
+
+        const spawn = (block) => {
+            const room = block.room;
+            const center = this.blockCenter(block.row, block.col);
+            const spread = Math.min(1.2, this.blockSize * 0.1);
+
+            // Both room types keep a clear circle in the middle, so monsters
+            // spawn inside it instead of among the props.
+            let x = center[0];
+            let z = center[2];
+            for (let attempt = 0; attempt < 10; attempt++) {
+                x = center[0] + (Math.random() - 0.5) * 2 * spread;
+                z = center[2] + (Math.random() - 0.5) * 2 * spread;
+                if (!this.collidesWithBox({
+                    minX: x - 0.5, maxX: x + 0.5,
+                    minY: 0, maxY: 2,
+                    minZ: z - 0.5, maxZ: z + 0.5
+                })) break;
+            }
+
+            let monster;
+            if (room.roomType === "graveyard" && Math.random() < 0.35) {
+                monster = new Ghost();
+            } else {
+                monster = new Zombie(gl, { height: 1.95, position: [x, 0, z] });
+                monster.play(ZombieAnimations.shamble());
+            }
+
+            monster.createModel(gl);          // no-op for Zombie, needed for Ghost
+            monster.setPosition(x, 0, z);
+            if (monster.model) monster.setHeading(Math.random() * 360);
+            monster.spawn = { x: x, y: 0, z: z };   // restart uses this
+            this.monsters.push(monster);
+        };
+
+        // Pass 1: one guaranteed monster in every open room except the start.
+        for (const block of blocks) {
+            if (block === startBlock) continue;
+            spawn(block);
+        }
+
+        // Pass 2: the rest of each room's difficulty count. Only these extras
+        // are limited by the budget, so no room can end up empty.
+        for (const block of blocks) {
+            if (block === startBlock) continue;
+            const extra = Math.max(0, block.room.numMonsters - 1);
+            for (let i = 0; i < extra && this.monsters.length < MAX_MONSTERS; i++) {
+                spawn(block);
+            }
+        }
+
+        return this.monsters;
     }
 }

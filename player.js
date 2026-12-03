@@ -193,8 +193,14 @@ class Player {
       return;
     }
 
-    var open = gLevel.openBlocks();
-    var start = open[Math.floor(Math.random() * open.length)];
+    // Keep the level's original start block. populateMonsters() leaves this
+    // room empty, so restarting here is safe.
+    if (!gLevel.startBlock) {
+      var open = gLevel.openBlocks();
+      gLevel.startBlock = open[Math.floor(Math.random() * open.length)];
+    }
+
+    var start = gLevel.startBlock;
     var c = gLevel.blockCenter(start.row, start.col);
 
     gCamera.position.set(c[0], this.eyeHeight, c[2]);
@@ -204,6 +210,8 @@ class Player {
     // Reset jump/movement state so the spawn is clean.
     gPlayer.verticalVelocity = 0;
     gPlayer.isGrounded = true;
+
+    return start;
   }
 
 }

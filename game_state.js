@@ -39,8 +39,9 @@ class GameStateManager {
 
     //monsters
     for (const monster of gMonsters) {
-      monster.setPosition(0, 0, monster === gBoss ? -5 : 0);
-      monster.health = monster.maxHealth || 100;
+      const s = monster.spawn || { x: 0, y: 0, z: 0 };
+      monster.setPosition(s.x, s.y, s.z);
+      monster.health = monster.maxHealth;
       monster.hitFlash = 0;
       monster.updateFlash(0);
       if (!gModels.includes(monster.model)) gModels.push(monster.model);
