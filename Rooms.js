@@ -152,17 +152,18 @@ class Room {
             this.numMonsters = 0;
             return;
         }
-        this.numMonsters = 1;
         switch (difficulty) {
             case 'easy':
-                this.numMonsters += Math.floor(Math.random() * 3); // 1 to 3 monsters
+                this.numMonsters = Math.floor(Math.random() * 3); // 0 to 2 monsters
                 break;
             case 'medium':
-                this.numMonsters += Math.floor(Math.random() * 4); // 1 to 4 monsters
+                this.numMonsters = Math.floor(Math.random() * 4); // 0 to 3 monsters
                 break;
             case 'hard':
-                this.numMonsters += Math.floor(Math.random() * 5); // 1 to 5 monsters
+                this.numMonsters = Math.floor(Math.random() * 5); // 0 to 4 monsters
                 break;
+            default:
+                this.numMonsters = 1;
         }
     }
 }
