@@ -134,7 +134,8 @@ class DungeonKit {
                 idx.push(p, q, p + 1, q, q + 1, p + 1);
             }
         }
-        return gl.fCreateMeshVAO("dg_torus", idx, verts, norms, uvs);
+        var name = "dg_torus_" + [tube, ringSeg, tubeSeg].map(function (v) { return v.toFixed(3); }).join("_");
+        return gl.fCreateMeshVAO(name, idx, verts, norms, uvs);
     }
 
     // Box with its BOTTOM at y = 0, centered on x / z, 4 vertices per face so
@@ -164,7 +165,8 @@ class DungeonKit {
             }
             idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         }
-        return gl.fCreateMeshVAO("dg_box", idx, verts, norms, uvs);
+        var name = "dg_box_" + [w, h, d, tile].map(function (v) { return v.toFixed(3); }).join("x");
+        return gl.fCreateMeshVAO(name, idx, verts, norms, uvs);
     }
 }
 

@@ -239,7 +239,14 @@ class DungeonShell {
                 idx.push(p, q, p + 1, q, q + 1, p + 1);   // reversed winding
             }
         }
-        return gl.fCreateMeshVAO("dg_vault", idx, verts, norms, uvs);
+        var key = [hi, H, R].map(function (v) { return v.toFixed(3); }).join("_");
+        // Hole geometry varies with random edge waves even at identical size,
+        // so give each hole a stable id to keep cutouts from being reused.
+        if (hole) {
+            if (!hole.meshCacheKey) hole.meshCacheKey = "h" + (DungeonShell.nextHoleId++);
+            key += "_" + hole.meshCacheKey;
+        }
+        return gl.fCreateMeshVAO("dg_vault_" + key, idx, verts, norms, uvs);
     }
 
     // Half-ellipse slab that fills the end wall between the wall top (y = H)
@@ -263,6 +270,9 @@ class DungeonShell {
                 else idx.push(base, base + 2 + i, base + 1 + i);
             }
         });
-        return gl.fCreateMeshVAO("dg_lunette", idx, verts, norms, uvs);
+        var name = "dg_lunette_" + [hi, H, R, T].map(function (v) { return v.toFixed(3); }).join("_");
+        return gl.fCreateMeshVAO(name, idx, verts, norms, uvs);
     }
 }
+
+DungeonShell.nextHoleId = 0;
