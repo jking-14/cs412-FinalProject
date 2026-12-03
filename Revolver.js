@@ -24,6 +24,13 @@ class Revolver {
         this.recoilPitch = 15;
         this.recoilRoll = 3;
         this.recoilLift = 0.025;
+
+        this.stillTime = 0;
+        this.spinDelay = 5.0;
+
+        this.spinTime = 0;
+        this.spinDuration = 0.8;
+        this.spinning = false;
     }
 
     update(dt) {
@@ -33,6 +40,43 @@ class Revolver {
         }
 
         this.active = false;
+    }
+
+    updateSpin(dt, walking) {
+        if (walking || this.timer > 0) {
+            this.stillTime = 0;
+            this.spinTime = 0;
+            this.spinning = false;
+            return 0;
+        }
+
+        if (!this.spinning) {
+            this.stillTime += dt;
+
+            if (this.stillTime >= this.spinDelay) {
+                this.spinning = true;
+                this.spinTime = 0;
+            }
+
+            return 0;
+        }
+
+        this.spinTime += dt;
+
+        const t = Math.min(this.spinTime / this.spinDuration, 1);
+
+        const eased = t * t * (3 - 2 * t);
+
+        const angle = eased * 360;
+
+        if (t >= 1) {
+            this.spinning = false;
+            this.spinTime = 0;
+            this.stillTime = 0;
+            return 0;
+        }
+
+        return angle;
     }
 
     animate(dt, walking) {
@@ -76,12 +120,16 @@ class Revolver {
             }
         }
 
+        const spin = this.updateSpin(dt, walking);
+
+        const spinLift = this.spinning ? Math.sin(Math.PI * this.spinTime / this.spinDuration) * 0.06 : 0;
+
         this.model.setPosition(
             this.baseX + offsetX,
-            this.baseY + offsetY + recoil * this.recoilLift,
+            this.baseY + offsetY + recoil * this.recoilLift + spinLift,
             this.baseZ + recoil * this.recoilDistance);
 
-        this.model.setRotation(this.basePitch + pitch * this.walkBlend + recoil * this.recoilPitch, this.baseYaw, this.baseRoll + roll * this.walkBlend + recoil * this.recoilRoll);
+        this.model.setRotation(this.basePitch + pitch * this.walkBlend + recoil * this.recoilPitch + spin, this.baseYaw, this.baseRoll + roll * this.walkBlend + recoil * this.recoilRoll);
     }
 
     activate() {
