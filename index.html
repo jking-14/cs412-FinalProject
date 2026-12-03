@@ -83,7 +83,6 @@
     <script>
       var gl, gRenderLoop, gShader;
       var gModels = [];
-      var gTree = null;
       var gMonsters = [];
       var gBoss;
       var gShockwave;
@@ -180,12 +179,12 @@
         gLighting.lights[0].setVisible(true);
 
         
-        // const floor = Environment.createFloor(gl, 100);
-        // floor.useGrid = true;
-        // floor.material
-        //     .setSpecularStrength(0.05)
-        //     .setShininess(8);
-        // gModels.push(floor);
+        const floor = Environment.createFloor(gl, 100);
+        floor.useGrid = true;
+        floor.material
+            .setSpecularStrength(0.05)
+            .setShininess(8);
+        gModels.push(floor);
 
         // Create zombie
         const zombie = new Monster("zombie");

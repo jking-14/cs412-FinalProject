@@ -59,7 +59,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         root.transform.setName("ghost").enableJointFrames();
-        root.mesh.doBlending = true;
 
         // Eyes sit on the front (+Z) of the cone.
         const leftEye = Primitives.Sphere
@@ -102,7 +101,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         this.leftArm.transform.setName("ghost.arm.left");
-        this.leftArm.mesh.doBlending = true;
         root.addChild(this.leftArm);
 
         const leftHand = Primitives.Sphere
@@ -112,7 +110,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         leftHand.transform.setName("ghost.hand.left");
-        leftHand.mesh.doBlending = true;
         this.leftArm.addChild(leftHand);
 
         this.rightArm = Primitives.Cylinder
@@ -123,7 +120,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         this.rightArm.transform.setName("ghost.arm.right");
-        this.rightArm.mesh.doBlending = true;
         root.addChild(this.rightArm);
 
         const rightHand = Primitives.Sphere
@@ -133,7 +129,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         rightHand.transform.setName("ghost.hand.right");
-        rightHand.mesh.doBlending = true;
         this.rightArm.addChild(rightHand);
 
         // Short legs connect the cone's base to the ground.
@@ -144,7 +139,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         leftLeg.transform.setName("ghost.leg.left");
-        leftLeg.mesh.doBlending = true;
         root.addChild(leftLeg);
 
         const leftFoot = Primitives.Sphere
@@ -155,7 +149,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         leftFoot.transform.setName("ghost.foot.left");
-        leftFoot.mesh.doBlending = true;
         root.addChild(leftFoot);
 
         const rightLeg = Primitives.Cylinder
@@ -165,7 +158,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         rightLeg.transform.setName("ghost.leg.right");
-        rightLeg.mesh.doBlending = true;
         root.addChild(rightLeg);
 
         const rightFoot = Primitives.Sphere
@@ -176,7 +168,6 @@ class Ghost extends Monster {
             .setMaterial(ghostBody);
 
         rightFoot.transform.setName("ghost.foot.right");
-        rightFoot.mesh.doBlending = true;
         root.addChild(rightFoot);
 
         root.setPosition(

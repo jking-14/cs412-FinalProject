@@ -179,7 +179,8 @@ Primitives.Cube = class {
 			 0, 1, 0,	 0, 1, 0,	 0, 1, 0,	 0, 1, 0		//Top
 		]
 
-		var mesh = gl.fCreateMeshVAO("Cube", aIndex, aVert, aNorm, aUV, 4);
+        const name = "Cube_" + width + "_" + height + "_" + depth + "_" + x + "_" + y + "_" + z;
+		var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV, 4);
 		return meshWithAttachments(mesh, {
             top:    fMakeAttachment(x, y1, z, 0, 1, 0),
             bottom: fMakeAttachment(x, y0, z, 0, -1, 0),
@@ -197,6 +198,13 @@ Primitives.Sphere = class {
     }
 
     static createMesh(gl, radius = 1.0, latitudeBands = 30, longitudeBands = 30) {
+        const name = "Sphere_" + radius + "_" + latitudeBands + "_" + longitudeBands;
+
+        if (gl.mMeshCache[name]) {
+            return gl.mMeshCache[name];
+        }
+
+
         var aVert = [],
             aNorm = [],
             aUV = [],
@@ -235,7 +243,7 @@ Primitives.Sphere = class {
             }
         }
 
-        var mesh = gl.fCreateMeshVAO("Sphere", aIndex, aVert, aNorm, aUV);
+        var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
         return meshWithAttachments(mesh, {
             top:    fMakeAttachment(0, radius, 0, 0, 1, 0),
             bottom: fMakeAttachment(0, -radius, 0, 0, -1, 0),
@@ -253,6 +261,13 @@ Primitives.Cylinder = class {
     }
 
     static createMesh(gl, radiusTop = 1.0, radiusBottom = 1.0, height = 2.0, radialSegments = 30, x = 0, y = 0, z = 0) {
+        const name = "Cylinder_" + radiusTop + "_" + radiusBottom + "_" + height + "_" +
+           radialSegments + "_" + x + "_" + y + "_" + z;
+
+        if (gl.mMeshCache[name]) {
+            return gl.mMeshCache[name];
+        }
+
         var aVert = [],
             aNorm = [],
             aUV = [],
@@ -338,7 +353,7 @@ Primitives.Cylinder = class {
             center: fMakeAttachment(x, y, z, 0, 1, 0)
         };
 
-        var mesh = gl.fCreateMeshVAO("Cylinder", aIndex, aVert, aNorm, aUV);
+        var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
         return meshWithAttachments(mesh, attachments);
     }
 }
@@ -355,6 +370,13 @@ Primitives.Tetrahedron = class {
     }
 
     static createMesh(gl, centerX = 0, centerY = 0, centerZ = 0, height = 1, depth = 1, width = 1) {
+        const name = "Tetrahedron_" + centerX + "_" + centerY + "_" + centerZ + "_" +
+           height + "_" + depth + "_" + width;
+
+        if (gl.mMeshCache[name]) {
+            return gl.mMeshCache[name];
+        }
+        
         var aVert = [],
             aNorm = [],
             aUV = [],
@@ -437,7 +459,7 @@ Primitives.Tetrahedron = class {
             )
         };
 
-        var mesh = gl.fCreateMeshVAO("Tetrahedron", aIndex, aVert, aNorm, aUV);
+        var mesh = gl.fCreateMeshVAO(name, aIndex, aVert, aNorm, aUV);
         return meshWithAttachments(mesh, attachments);
     }
 }
