@@ -196,12 +196,6 @@
 
         generateLevel();
 
-        // Create zombie
-        const zombie = new Zombie(gl, { height: 1.95, position: [0, 0, 0], heading: 0 });
-        gMonsters.push(zombie);
-        gModels.push(zombie.createModel(gl));
-        zombie.play(ZombieAnimations.shamble());
-
         // Initialize shockwave
         gShockwave = new Shockwave(gl);
 
@@ -209,13 +203,10 @@
         gBoss = new Boss(gShockwave);
 
         gBoss.setPosition(0, 0, -5);
+        gBoss.spawn = { x: 0, y: 0, z: -5 };
 
         gMonsters.push(gBoss);
         gModels.push(gBoss.createModel(gl));
-
-        const ghost = new Ghost();
-        gModels.push(ghost.createModel(gl));
-        gMonsters.push(ghost);
 
         gRevolver = new Revolver();
         gRevolver.createModel(gl);
@@ -249,7 +240,12 @@
         });
 
         // Start in the middle of a random graveyard
-        gPlayer.spawnPlayerAtStart(gLevel);
+        var startBlock = gPlayer.spawnPlayerAtStart(gLevel);
+
+        for (const m of gLevel.populateMonsters(gl, startBlock)) {
+          gMonsters.push(m);
+          gModels.push(m.model);
+        }
 
         var walls = gLevel.rooms.filter(function (r) { return r.isWall; }).length;
 
