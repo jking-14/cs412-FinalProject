@@ -423,6 +423,11 @@ class LightingSystem {
         this.setUniformVec3(
             program, "uColor", model.color
         );
+	
+        // Opacity
+        this.setUniformFloat(
+            program, "uOpacity", material.opacity
+        );
 
         // Diffuse coefficient (Kd)
         this.setUniformFloat(

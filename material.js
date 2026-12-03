@@ -4,6 +4,7 @@ class Material {
 
         this.diffuseCoeff = 1.0;
         this.specularColor = new Vector3(1, 1, 1);
+	this.opacity = 1.0;
         this.specularStrength = 1.0;
         this.shininess = 32;
         this.emissive = new Vector3(0, 0, 0);
@@ -24,6 +25,11 @@ class Material {
 
     setSpecularColor(r, g, b) {
         this.specularColor.set(r, g, b);
+        return this;
+    }
+
+    setOpacity(value) {
+        this.opacity = value;
         return this;
     }
 
@@ -63,6 +69,7 @@ class Material {
     copy(other) {
         this.diffuseCoeff = other.diffuseCoeff;
         this.specularColor.copy(other.specularColor);
+        this.opacity = other.opacity;
         this.specularStrength = other.specularStrength;
         this.shininess = other.shininess;
         this.emissive.copy(other.emissive);
