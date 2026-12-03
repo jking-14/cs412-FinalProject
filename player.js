@@ -178,7 +178,7 @@ class Player {
 
         playerBox.minZ < monsterBox.maxZ &&
         playerBox.maxZ > monsterBox.minZ) {
-        return true;
+        return false;
       }
     }
     return false;
