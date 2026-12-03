@@ -15,7 +15,6 @@ class Monster {
         this.hbDepth = 1.0;
         this.model = null;
         this.#makeMonster(sprite);
-        this.maxHealth = this.health;
         // Placeholder for the monster's sprite or model
 
         this.attackCooldown = 1.0;
@@ -48,7 +47,7 @@ class Monster {
     damageMonster(weapon) {
         switch (weapon) {
             case 'pistol':
-                this.health -= 10;
+                this.health -= 25;
                 break;
             case 'shotgun':
                 this.health -= 25;
@@ -79,22 +78,6 @@ class Monster {
             minZ: this.position.z - this.hbDepth / 2,
             maxZ: this.position.z + this.hbDepth / 2
         };
-    }
-    
-    getHitboxAt(x, y, z) {
-        return {
-            minX: x - this.hbWidth / 2,
-            maxX: x + this.hbWidth / 2,
-            minY: y,
-            maxY: y + this.hbHeight,
-            minZ: z - this.hbDepth / 2,
-            maxZ: z + this.hbDepth / 2
-        };
-    }
-
-    blockedAt(x, z) {
-        if (typeof gLevel === "undefined" || gLevel === null) return false;
-        return gLevel.collidesWithBox(this.getHitboxAt(x, this.position.y, z));
     }
 
     touchesPlayer(player) {
@@ -303,27 +286,15 @@ class Monster {
         dx /= distance;
         dz /= distance;
 
+        // Limit movement to avoid overshooting
         const step = Math.min(this.speed * dt, distance);
-        const nx = this.position.x + dx * step;
-        const nz = this.position.z + dz * step;
 
-        // If already inside a wall (e.g. spawned there), let it walk out.
-        const stuck = this.blockedAt(this.position.x, this.position.z);
-
-        let fx = this.position.x, fz = this.position.z;
-
-        if (!this.blockedAt(nx, nz)) {
-            fx = nx; fz = nz;
-        } else {
-            // Slide along whichever axis is free instead of sticking.
-            if (!this.blockedAt(nx, this.position.z)) fx = nx;
-            if (!this.blockedAt(this.position.x, nz)) fz = nz;
-            if (stuck && fx === this.position.x && fz === this.position.z) {
-                fx = nx; fz = nz; // escape hatch so a wall-spawned monster isn't frozen
-            }
-        }
-
-        this.setPosition(fx, this.position.y, fz);
+        // Move toward the player
+        this.setPosition(
+            this.position.x + dx * step,
+            this.position.y,
+            this.position.z + dz * step
+        );
 
         this.animateModel(dt);
         return this;
