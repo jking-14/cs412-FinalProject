@@ -16,6 +16,14 @@ class Revolver {
         this.idleTime = 0;
         this.walkTime = 0;
         this.walkBlend = 0;
+
+        this.recoilTime = 0;
+        this.recoilDuration = 0.25;
+
+        this.recoilDistance = 0.09;
+        this.recoilPitch = 15;
+        this.recoilRoll = 3;
+        this.recoilLift = 0.025;
     }
 
     update(dt) {
@@ -47,12 +55,33 @@ class Revolver {
         const offsetX = idleX + bobX * this.walkBlend;
         const offsetY = idleY + bobY * this.walkBlend;
 
-        this.model.setPosition(this.baseX + offsetX, this.baseY + offsetY, this.baseZ);
-
         const pitch = Math.sin(this.walkTime * 14) * 1.0;
         const roll = Math.sin(this.walkTime * 7) * 2.0;
 
-        this.model.setRotation(this.basePitch + pitch * this.walkBlend, this.baseYaw, this.baseRoll + roll * this.walkBlend);
+        let recoil = 0;
+
+        if (this.recoilTime > 0) {
+            this.recoilTime = Math.max(0, this.recoilTime - dt);
+
+            const t = 1 - this.recoilTime / this.recoilDuration;
+
+            const attack = 0.16;
+
+            if (t < attack) {
+                recoil = 1 - Math.pow(1 - t / attack, 2);
+            } else {
+                const recovery = (t - attack) / (1 - attack);
+
+                recoil = Math.pow(1 - recovery, 3);
+            }
+        }
+
+        this.model.setPosition(
+            this.baseX + offsetX,
+            this.baseY + offsetY + recoil * this.recoilLift,
+            this.baseZ + recoil * this.recoilDistance);
+
+        this.model.setRotation(this.basePitch + pitch * this.walkBlend + recoil * this.recoilPitch, this.baseYaw, this.baseRoll + roll * this.walkBlend + recoil * this.recoilRoll);
     }
 
     activate() {
@@ -63,6 +92,8 @@ class Revolver {
 
         this.timer = this.cooldown;
         this.active = true;
+
+        this.recoilTime = this.recoilDuration;
 
         return true;
     }
@@ -90,7 +121,7 @@ class Revolver {
 
         root.addChild(cylinder);
 
-        const grip = Primitives.Cube.createModel(gl).setScale(0.085, 0.19, 0.10).setPosition(0, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.22, 0.10, 0.045).setMaterial(wood);
+        const grip = Primitives.Sphere.createModel(gl, 1, 24, 32).setScale(0.048, 0.115, 0.060).setPosition(0, -0.12, 0.085).setRotation(-20, 0, 0).setColor(0.22, 0.10, 0.045).setMaterial(wood);
 
         root.addChild(grip);
 
