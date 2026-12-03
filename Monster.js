@@ -237,6 +237,15 @@ class Monster {
         }
     }
 
+    setHeading(deg) { 
+        this.model.transform.jointRotation.set(0, deg, 0); 
+        return this; 
+    }
+
+    getHeading() { 
+        return this.model.transform.jointRotation.y; 
+    }
+
     update(dt, player) {
         this.updateFlash(dt);
         this.attackTimer = Math.max(0, this.attackTimer - dt);
@@ -263,6 +272,10 @@ class Monster {
 
         // Distance from the player
         const distance = Math.sqrt(dx * dx + dz * dz);
+
+        if (dx !== 0 || dz !== 0) {
+            this.setHeading(Math.atan2(dx, dz) * 180 / Math.PI);
+        }
 
         // Stop when close to the player
         if (distance === 0.0) {

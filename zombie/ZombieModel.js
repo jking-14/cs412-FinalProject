@@ -272,15 +272,6 @@ class Zombie extends Monster{
         return this.root.transform.jointTranslation;
     }
 
-    setHeading(deg) { 
-        this.root.transform.jointRotation.set(0, deg, 0); 
-        return this; 
-    }
-
-    getHeading() { 
-        return this.root.transform.jointRotation.y; 
-    }
-
     createModel(gl) {
         return this.root;
     }
@@ -369,18 +360,6 @@ class Zombie extends Monster{
     animateModel(dt) { 
         this.animator.update(dt); 
         return this; 
-    }
-    update(dt, player) {
-        if (player) {
-            const p = player.camera.position;
-            const dx = p.x - this.position.x;
-            const dz = p.z - this.position.z;
-
-            if (dx !== 0 || dz !== 0) {
-                this.setHeading(Math.atan2(dx, dz) * 180 / Math.PI);
-            }
-        }
-        super.update(dt, player);
     }
 
     updateFlash(dt) {
