@@ -245,6 +245,22 @@ class Monster {
     getHeading() { 
         return this.model.transform.jointRotation.y; 
     }
+    
+    getHitboxAt(x, y, z) {
+        return {
+            minX: x - this.hbWidth / 2,
+            maxX: x + this.hbWidth / 2,
+            minY: y,
+            maxY: y + this.hbHeight,
+            minZ: z - this.hbDepth / 2,
+            maxZ: z + this.hbDepth / 2
+        };
+    }
+
+    blockedAt(x, z) {
+        if (typeof gLevel === "undefined" || gLevel === null) return false;
+        return gLevel.collidesWithBox(this.getHitboxAt(x, this.position.y, z));
+    }
 
     update(dt, player) {
         this.updateFlash(dt);
