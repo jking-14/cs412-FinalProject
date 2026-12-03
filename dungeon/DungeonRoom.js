@@ -260,7 +260,7 @@ class DungeonRoom {
     // Floor quad covering the whole block, with UVs that repeat every `tile` units.
     static createFloorMesh(gl, size, tile) {
         var h = size / 2, uv = size / tile;
-        return gl.fCreateMeshVAO("dungeon_floor",
+        return gl.fCreateMeshVAO("dungeon_floor_" + size.toFixed(3) + "_" + tile.toFixed(3),
             [0, 1, 2, 0, 2, 3],
             [-h, 0, -h, -h, 0, h, h, 0, h, h, 0, -h],
             [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],

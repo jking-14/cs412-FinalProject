@@ -61,7 +61,7 @@ class Shader {
         if (part) {
             if (beforeDraw) beforeDraw(part);
             this.setModelMatrix(node.getViewMatrix());
-            this.drawMesh(part.mesh);
+            this.drawMesh(part);
         }
 
         for (var child of node.children) {
@@ -71,7 +71,10 @@ class Shader {
         return this;
     }
 
-    drawMesh(mesh) {
+    drawMesh(part) {
+        const mesh = part.mesh;
+        if (part.material.opacity < 1) mesh.doBlending = true;
+
         this.gl.bindVertexArray(mesh.vao); // enable vao to set all predef attrib for shader
 
         if (mesh.noCulling) {
@@ -79,7 +82,7 @@ class Shader {
         }
         if (mesh.doBlending) {
             this.gl.enable(this.gl.BLEND);
-            this.gl.depthMask(false);
+            // this.gl.depthMask(false);
         }
 
         if (mesh.indexCount) {
@@ -93,7 +96,7 @@ class Shader {
             this.gl.enable(this.gl.CULL_FACE);
         }
         if (mesh.doBlending) {
-            this.gl.depthMask(true);
+            // this.gl.depthMask(true);
             this.gl.disable(this.gl.BLEND);
         }
 

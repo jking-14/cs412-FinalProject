@@ -1,16 +1,18 @@
-class Ghost {
+class Ghost extends Monster {
     constructor() {
-        this.model = null;
+        super("ghost");
         this.time = 0;
 
-        this.baseX = 0;
-        this.baseY = 0;
-        this.baseZ = 0;
-
+        // Ghost dimenstion params
         this.bodyHeight = 1.5;
         this.bodyRadius = 0.7;
         this.legHeight = 0.3;
         this.bodyCenterY = this.legHeight + this.bodyHeight * 0.5;
+
+        //Ghost hitbox update
+        this.hbWidth = this.bodyRadius * 2;
+        this.hbHeight = this.bodyHeight + this.legHeight;
+        this.hbDepth = this.bodyRadius * 2;
 
         this.leftArm = null;
         this.rightArm = null;
@@ -19,9 +21,7 @@ class Ghost {
     }
 
     setPosition(x, y, z) {
-        this.baseX = x;
-        this.baseY = y;
-        this.baseZ = z;
+        super.setPosition(x, y, z);
 
         if (this.model) {
             this.model.setPosition(
@@ -59,7 +59,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         root.transform.setName("ghost").enableJointFrames();
-        root.mesh.doBlending = true;
 
         // Eyes sit on the front (+Z) of the cone.
         const leftEye = Primitives.Sphere
@@ -102,7 +101,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         this.leftArm.transform.setName("ghost.arm.left");
-        this.leftArm.mesh.doBlending = true;
         root.addChild(this.leftArm);
 
         const leftHand = Primitives.Sphere
@@ -112,7 +110,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         leftHand.transform.setName("ghost.hand.left");
-        leftHand.mesh.doBlending = true;
         this.leftArm.addChild(leftHand);
 
         this.rightArm = Primitives.Cylinder
@@ -123,7 +120,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         this.rightArm.transform.setName("ghost.arm.right");
-        this.rightArm.mesh.doBlending = true;
         root.addChild(this.rightArm);
 
         const rightHand = Primitives.Sphere
@@ -133,7 +129,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         rightHand.transform.setName("ghost.hand.right");
-        rightHand.mesh.doBlending = true;
         this.rightArm.addChild(rightHand);
 
         // Short legs connect the cone's base to the ground.
@@ -144,7 +139,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         leftLeg.transform.setName("ghost.leg.left");
-        leftLeg.mesh.doBlending = true;
         root.addChild(leftLeg);
 
         const leftFoot = Primitives.Sphere
@@ -155,7 +149,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         leftFoot.transform.setName("ghost.foot.left");
-        leftFoot.mesh.doBlending = true;
         root.addChild(leftFoot);
 
         const rightLeg = Primitives.Cylinder
@@ -165,7 +158,6 @@ class Ghost {
             .setMaterial(ghostBody);
 
         rightLeg.transform.setName("ghost.leg.right");
-        rightLeg.mesh.doBlending = true;
         root.addChild(rightLeg);
 
         const rightFoot = Primitives.Sphere
@@ -176,17 +168,20 @@ class Ghost {
             .setMaterial(ghostBody);
 
         rightFoot.transform.setName("ghost.foot.right");
-        rightFoot.mesh.doBlending = true;
         root.addChild(rightFoot);
 
-        root.setPosition(this.baseX, this.baseY + this.bodyCenterY, this.baseZ);
+        root.setPosition(
+            this.position.x, 
+            this.position.y + this.bodyCenterY, 
+            this.position.z
+        );
 
         this.model = root;
         return this.model;
     }
 
     // Gentle bob and arm sway. Call once per frame after the model exists.
-    update(dt) {
+    animateModel(dt) {
         if (!this.model) return;
 
         this.time += dt;
@@ -194,9 +189,9 @@ class Ghost {
         const bob = Math.sin(this.time * 1.8) * 0.09;
 
         this.model.setPosition(
-            this.baseX,
-            this.baseY + this.bodyCenterY + bob,
-            this.baseZ
+            this.position.x,
+            this.position.y + this.bodyCenterY + bob,
+            this.position.z
         );
 
         if (this.leftArm) {
