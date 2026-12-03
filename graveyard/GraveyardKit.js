@@ -34,11 +34,30 @@ class GraveyardKit {
             }
         };
 
+        // ---- textures ------------------------------------------------------
+        // Start with the small procedural canvases so the room is never
+        // white while the image files download, then swap in our texture
+        // files (GraveyardKit.paths) as each one arrives. Every material is
+        // SHARED by all the trees / graves / pillars of every room, so
+        // swapping a material's texture updates all of them at once, and
+        // each image is loaded and uploaded only ONCE (gl.js doesn't check
+        // its texture cache, so loading per object would upload copies).
+        // Unit cubes whose UVs repeat the texture to match a box of size
+        // sx x sy x sz (see tiledCube). The plain cube stretches 0..1 over
+        // every face, which smears the marble on tall thin fence pillars.
+        var tiledCache = {};
+        this.meshes.tiledCube = function (sx, sy, sz, tile) {
+            var key = [sx, sy, sz, tile].map(function (n) { return n.toFixed(2); }).join("x");
+            if (!tiledCache[key]) tiledCache[key] = GraveyardKit.createTiledCube(gl, sx, sy, sz, tile, key);
+            return tiledCache[key];
+        };
+
         this.textures = {
             bark: gl.fLoadTexture("gy_bark", GraveyardKit.barkCanvas(), false),
             stone: gl.fLoadTexture("gy_stone", GraveyardKit.stoneCanvas(), false),
             dirt: gl.fLoadTexture("gy_dirt", GraveyardKit.dirtCanvas(), false)
         };
+        this.textures.grass = this.textures.dirt;   // placeholder until grass loads
 
         this.materials = {
             bark: new Material("gy_bark").setSpecularStrength(0.04).setShininess(4)
@@ -49,11 +68,55 @@ class GraveyardKit {
                 .setTexture(this.textures.stone),
             iron: new Material("gy_iron").setSpecularStrength(0.7).setShininess(28),
             dirt: new Material("gy_dirt").setSpecularStrength(0.02).setShininess(2)
-                .setTexture(this.textures.dirt)
+                .setTexture(this.textures.dirt),
+            grass: new Material("gy_grass").setSpecularStrength(0.02).setShininess(2)
+                .setTexture(this.textures.grass)
         };
+
+        var kit = this;
+        Object.keys(GraveyardKit.paths).forEach(function (key) {
+            TexturesUtil.loadImage(GraveyardKit.paths[key]).then(function (img) {
+                var tex = gl.fLoadTexture("gy_" + key + "_file", img, false);
+                kit.textures[key] = tex;
+                kit.materials[key].setTexture(tex);
+            }).catch(function (err) {
+                console.warn(err.message + " -- graveyard textures need the page to be " +
+                    "served over http (python -m http.server), not opened as file://");
+            });
+        });
     }
 
-    // --- procedural canvas textures (grayscale; Model.color tints them) -----
+    // A 1 x 1 x 1 cube centered on the origin (like Primitives.Cube) that is
+    // meant to be scaled to sx x sy x sz with meshScale. Each face's UVs run
+    // from 0 to (face size / tile) instead of 0..1, so one copy of the
+    // texture covers `tile` world units on every face and nothing stretches.
+    // Corners are listed bottom-left, bottom-right, top-right, top-left as
+    // seen from OUTSIDE (counter-clockwise, survives back-face culling).
+    static createTiledCube(gl, sx, sy, sz, tile, key) {
+        var h = 0.5;
+        var faces = [
+            { n: [0, 0, 1],  u: sx, v: sy, c: [[-h, -h, h], [h, -h, h], [h, h, h], [-h, h, h]] },
+            { n: [0, 0, -1], u: sx, v: sy, c: [[h, -h, -h], [-h, -h, -h], [-h, h, -h], [h, h, -h]] },
+            { n: [1, 0, 0],  u: sz, v: sy, c: [[h, -h, h], [h, -h, -h], [h, h, -h], [h, h, h]] },
+            { n: [-1, 0, 0], u: sz, v: sy, c: [[-h, -h, -h], [-h, -h, h], [-h, h, h], [-h, h, -h]] },
+            { n: [0, 1, 0],  u: sx, v: sz, c: [[-h, h, h], [h, h, h], [h, h, -h], [-h, h, -h]] },
+            { n: [0, -1, 0], u: sx, v: sz, c: [[-h, -h, -h], [h, -h, -h], [h, -h, h], [-h, -h, h]] }
+        ];
+        var verts = [], norms = [], uvs = [], idx = [];
+        faces.forEach(function (f, i) {
+            var U = f.u / tile, V = f.v / tile;
+            var faceUV = [[0, 0], [U, 0], [U, V], [0, V]];
+            for (var k = 0; k < 4; k++) {
+                verts.push(f.c[k][0], f.c[k][1], f.c[k][2]);
+                norms.push(f.n[0], f.n[1], f.n[2]);
+                uvs.push(faceUV[k][0], faceUV[k][1]);
+            }
+            idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+        });
+        return gl.fCreateMeshVAO("gy_tiledCube_" + key, idx, verts, norms, uvs);
+    }
+
+    // --- procedural placeholder textures (grayscale; Model.color tints them)
     static barkCanvas() {
         var c = document.createElement("canvas");
         c.width = c.height = 256;
@@ -137,3 +200,16 @@ class GraveyardKit {
         return c;
     }
 }
+
+// Our texture files, one per material (key = material name). Paths are
+// relative to the HTML page. Only the color ("diff") maps are used.
+//   bark  -> every tree part except the eyes, sockets and mouth
+//   stone -> gravestones and the fence's stone pillars (not the plaques)
+//   grass -> the ground of the room
+//   dirt  -> the dirt mounds in front of the graves
+GraveyardKit.paths = {
+    bark: "textures/bark_textures/bark_brown_02_diff_4k.jpg",
+    stone: "textures/tombstone_textures/marble_rock_02_diff_1k.jpg",
+    grass: "textures/grass_textures/grass_ground_diff_1k.jpg",
+    dirt: "textures/dirt_textures/farm_soil_diff_1k.jpg"
+};

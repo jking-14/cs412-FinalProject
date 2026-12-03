@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <title>CS 412/512 Final Project - Zombie Model Test</title>
+    <!--
+      Zombie model / animation test page.
+
+      Run it from a local http server (the sample .bvh is loaded with fetch):
+          cd cs412-FinalProject
+          python -m http.server
+      then open http://localhost:8000/zombieTest.html
+
+      Camera: left-drag to orbit, mouse wheel to zoom, right-drag (or
+      shift + drag) to pan. W/S zoom, A/D orbit, Q/E up/down as well.
+
+      URL options (handy for screenshots):
+          zombieTest.html?clip=shamble&t=0.4&paused=1&cam=30,10,4.5&joints=1&horde=1&walk=0&skin=1
+      clip = shamble | idle | lunge | deathFall | mocap | rest | manual
+      skin = random | 0 | 1 | 2 | painted   (0/1/2 = zombieSkinOne/Two/Three)
+      cam  = orbit angle (deg), elevation (deg), distance (m)
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #05060a;
+        overflow: hidden;
+      }
+
+      #canvasContainer {
+        position: relative;
+        width: fit-content;
+      }
+
+      #glcanvas {
+        display: block;
+      }
+
+      #panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        width: 300px;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.68);
+        border-radius: 5px;
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        color: #ddd;
+        line-height: 1.7;
+      }
+
+      #panel select, #panel button {
+        font-size: 12px;
+      }
+
+      #panel input[type="range"] {
+        width: 150px;
+        vertical-align: middle;
+      }
+
+      #panel .hint {
+        color: #999;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      #panel .section {
+        border-top: 1px solid #444;
+        margin-top: 6px;
+        padding-top: 4px;
+      }
+
+      #manualPanel label {
+        display: inline-block;
+        width: 14px;
+      }
+
+      #info {
+        color: #aab;
+        font-size: 12px;
+        line-height: 1.4;
+        white-space: pre-wrap;
+      }
+
+      #poseOut {
+        width: 100%;
+        height: 70px;
+        font-size: 10px;
+        background: #111;
+        color: #9c9;
+        border: 1px solid #333;
+      }
+    </style>
+    <script src="textures_util.js"></script>
+    <script src="gl.js"></script>
+    <script src="math.js"></script>
+    <script src="shaders.js"></script>
+    <script src="render_loop.js"></script>
+    <script src="transform.js"></script>
+    <script src="material.js"></script>
+    <script src="model.js"></script>
+    <script src="primitives.js"></script>
+    <script src="camera.js"></script>
+    <script src="environment.js"></script>
+    <!-- Lighting system -->
+    <script src="lighting/light.js"></script>
+    <script src="lighting/lighting_debug.js"></script>
+    <script src="lighting/lighting_system.js"></script>
+    <script src="lighting/lighting_shaders.js"></script>
+    <!-- Zombie (load order matters) -->
+    <script src="zombie/ZombieConfig.js"></script>
+    <script src="zombie/ZombieHelpers.js"></script>
+    <script src="zombie/ZombieKit.js"></script>
+    <script src="zombie/ZombieModel.js"></script>
+    <script src="zombie/ZombieClip.js"></script>
+    <script src="zombie/ZombieBVH.js"></script>
+    <script src="zombie/ZombieAnimator.js"></script>
+    <script src="zombie/ZombieAnimations.js"></script>
+    <script>
+      var gl, gRenderLoop, gShader;
+      var gModels = [];
+      var gCamera, gLighting;
+
+      var gZombie = null;          // the zombie the panel controls
+      var gHorde = [];             // extra zombies wandering around
+      var gClips = {};             // name -> ZombieClip
+      var gMocapText = null;       // last .bvh text (re-converted when "keep travel" changes)
+      var gMocapName = "mocap";
+
+      // Walking in a circle (moves zombie.root, the clip stays in place).
+      var gWalk = { on: true, angle: 0, radius: 2.2 };
+
+      // Orbit camera state
+      var gOrbit = { target: new Vector3(0, 1.0, 0), spin: 0.5, elev: -0.18, dist: 4.6 };
+      var gKeys = {};
+
+      var params = new URLSearchParams(window.location.search);
+
+      window.addEventListener("load", function () {
+        gl = GLInstance("glcanvas").fFitScreen(1.0, 1.0).fClear();
+        gl.clearColor(0.03, 0.04, 0.07, 1.0);
+
+        gCamera = new Camera();
+        gCamera.updateProjection(gl.canvas.width / gl.canvas.height, 100);
+
+        gShader = new Shader(gl, lightingVertexShader, lightingFragmentShader);
+
+        // Night lighting: bluish moonlight, a warm lantern, a little fog.
+        gLighting = new LightingSystem(gl);
+        gLighting
+            .setEnabled(true)
+            .setAmbientColor(0.6, 0.65, 1.0)
+            .setAmbientIntensity(0.34)
+            .setDebugMode(false);
+        gLighting
+            .setFogEnabled(true)
+            .setFogColor(0.03, 0.04, 0.07)
+            .setFogDensity(0.035);
+        gLighting.addLight(new Light(LightType.DIRECTIONAL)
+            .setDirection(-0.5, -1.0, -0.6)
+            .setColor(0.65, 0.72, 1.0)
+            .setIntensity(0.8));
+        gLighting.addLight(new Light(LightType.POINT)
+            .setPosition(2.5, 2.6, 3.0)
+            .setColor(1.0, 0.7, 0.4)
+            .setIntensity(1.6)
+            .setRange(14.0));
+
+        // Ground
+        var ground = Environment.createFloor(gl, 120);
+        ground.setColor(0.16, 0.18, 0.15);
+        ground.material.setSpecularStrength(0.0);
+        gModels.push(ground);
+
+        // ---- the zombie ---------------------------------------------------
+        // skin: "random" picks one of the three skin PNGs (ZombieConfig.skinPaths)
+        var skinParam = params.get("skin") || "random";
+        if (/^\d+$/.test(skinParam)) skinParam = Number(skinParam);
+        gZombie = new Zombie(gl, { height: 1.95, position: [0, 0, 0], heading: 0, skin: skinParam });
+        gModels.push(gZombie.root);         // one push draws the whole hierarchy
+
+        // Clips
+        gClips.shamble = ZombieAnimations.shamble();
+        gClips.idle = ZombieAnimations.idle();
+        gClips.lunge = ZombieAnimations.lunge();
+        gClips.deathFall = ZombieAnimations.deathFall();
+        gClips.rest = ZombieAnimations.rest();
+
+        // The sample motion-capture file (needs the http server).
+        fetch("zombie/sample_mocap.bvh")
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+          .then(function (text) {
+            loadMocap(text, "sample_mocap.bvh");
+            if (params.get("clip") === "mocap") selectClip("mocap");
+          })
+          .catch(function (e) {
+            setInfo("Couldn't load zombie/sample_mocap.bvh (" + e.message + ").\n" +
+                    "Serve the folder over http, e.g. python -m http.server.");
+          });
+
+        buildUI();
+        initCameraControls();
+
+        // URL options
+        if (params.has("cam")) {
+          var c = params.get("cam").split(",").map(Number);
+          gOrbit.spin = (c[0] || 0) * Math.PI / 180;
+          gOrbit.elev = -(c[1] || 0) * Math.PI / 180;
+          if (c[2]) gOrbit.dist = c[2];
+        }
+        if (params.get("walk") === "0") document.getElementById("walkBox").checked = false;
+        if (params.get("joints") === "1") document.getElementById("jointsBox").checked = true;
+        if (params.get("horde") === "1") document.getElementById("hordeBox").checked = true;
+        gWalk.on = document.getElementById("walkBox").checked;
+        gZombie.setJointMarkersVisible(document.getElementById("jointsBox").checked);
+        setHorde(document.getElementById("hordeBox").checked);
+
+        var startClip = params.get("clip") || "shamble";
+        selectClip(startClip === "mocap" ? "shamble" : startClip);
+        if (params.has("t")) gZombie.animator.setTime(Number(params.get("t")));
+        if (params.get("paused") === "1") setPaused(true);
+
+        window.addEventListener("resize", function () {
+          gl.fFitScreen(1.0, 1.0);
+          gCamera.updateProjection(gl.canvas.width / gl.canvas.height, 100);
+        });
+
+        gRenderLoop = new RenderLoop(onRender).start();
+      });
+
+      // ---------------------------------------------------------------------
+      // Motion capture loading
+      // ---------------------------------------------------------------------
+      function loadMocap(text, fileName) {
+        gMocapText = text;
+        gMocapName = fileName;
+        try {
+          gClips.mocap = ZombieBVH.toClip(text, {
+            name: fileName,
+            loop: true,
+            inPlace: !document.getElementById("travelBox").checked
+          });
+        } catch (e) {
+          setInfo("BVH error: " + e.message);
+          return false;
+        }
+        var opt = document.querySelector('#clipSelect option[value="mocap"]');
+        opt.textContent = "Mocap: " + fileName;
+        opt.disabled = false;
+        return true;
+      }
+
+      // ---------------------------------------------------------------------
+      // UI
+      // ---------------------------------------------------------------------
+      function buildUI() {
+        var clipSelect = document.getElementById("clipSelect");
+        clipSelect.addEventListener("change", function () { selectClip(clipSelect.value); });
+
+        document.getElementById("playBtn").addEventListener("click", function () {
+          setPaused(!gZombie.animator.paused);
+        });
+        document.getElementById("restartBtn").addEventListener("click", function () {
+          gZombie.animator.setTime(0);
+        });
+
+        var speed = document.getElementById("speedRange");
+        speed.addEventListener("input", function () {
+          gZombie.animator.speed = Number(speed.value);
+          document.getElementById("speedLabel").textContent = Number(speed.value).toFixed(2) + "x";
+        });
+
+        // Scrubbing pauses the clip and jumps to the chosen time.
+        var scrub = document.getElementById("timeRange");
+        scrub.addEventListener("input", function () {
+          setPaused(true);
+          var clip = gZombie.animator.clip;
+          if (clip) gZombie.animator.setTime(Number(scrub.value) * clip.duration);
+        });
+
+        document.getElementById("walkBox").addEventListener("change", function (e) {
+          gWalk.on = e.target.checked;
+          if (!gWalk.on) { gZombie.setPosition(0, 0, 0); gZombie.setHeading(0); }
+        });
+        document.getElementById("jointsBox").addEventListener("change", function (e) {
+          gZombie.setJointMarkersVisible(e.target.checked);
+        });
+        document.getElementById("hordeBox").addEventListener("change", function (e) {
+          setHorde(e.target.checked);
+        });
+        var skinSelect = document.getElementById("skinSelect");
+        var urlSkin = new URLSearchParams(location.search).get("skin");
+        if (urlSkin) skinSelect.value = urlSkin;
+        function applySkin() {
+          var v = skinSelect.value;
+          gZombie.setSkin(/^\d+$/.test(v) ? Number(v) : v);
+        }
+        skinSelect.addEventListener("change", applySkin);
+        // "Re-roll" picks again (useful with Random to see a new random skin).
+        document.getElementById("rerollBtn").addEventListener("click", applySkin);
+        document.getElementById("travelBox").addEventListener("change", function () {
+          if (gMocapText && loadMocap(gMocapText, gMocapName) &&
+              document.getElementById("clipSelect").value === "mocap") selectClip("mocap");
+        });
+
+        document.getElementById("bvhFile").addEventListener("change", function (e) {
+          var file = e.target.files[0];
+          if (!file) return;
+          file.text().then(function (text) {
+            if (loadMocap(text, file.name)) selectClip("mocap");
+          });
+        });
+
+        // Manual posing: pick a joint, drag the X / Y / Z sliders.
+        var jointSelect = document.getElementById("jointSelect");
+        gZombie.jointNames().forEach(function (n) {
+          var o = document.createElement("option");
+          o.value = o.textContent = n;
+          jointSelect.appendChild(o);
+        });
+        jointSelect.addEventListener("change", syncManualSliders);
+        ["X", "Y", "Z"].forEach(function (axis, i) {
+          document.getElementById("rot" + axis).addEventListener("input", function () {
+            var r = gZombie.getJointRotation(jointSelect.value);
+            r[i] = Number(this.value);
+            gZombie.setJointRotation(jointSelect.value, r);
+            document.getElementById("rot" + axis + "Val").textContent = this.value;
+            showPoseJSON();
+          });
+        });
+        document.getElementById("resetPoseBtn").addEventListener("click", function () {
+          gZombie.resetPose();
+          syncManualSliders();
+          showPoseJSON();
+        });
+      }
+
+      function selectClip(name) {
+        var select = document.getElementById("clipSelect");
+        if (name === "mocap" && !gClips.mocap) name = "shamble";
+        select.value = name;
+
+        var manual = name === "manual";
+        document.getElementById("manualPanel").style.display = manual ? "block" : "none";
+
+        if (manual) {
+          // Keep the current pose and hand the joints to the sliders.
+          gZombie.animator.stop();
+          syncManualSliders();
+          showPoseJSON();
+          setInfo("Manual pose: drag the sliders. The JSON below can be pasted\n" +
+                  "into a keyframe in ZombieAnimations.js.");
+          return;
+        }
+
+        var clip = gClips[name];
+        // Death / lunge are one-shot clips: replay them from the start.
+        gZombie.play(clip, { fade: 0.3 });
+        setPaused(false);
+
+        var lines = ["Clip: " + clip.name + "  (" + clip.duration.toFixed(2) + " s, " +
+                     (clip.loop ? "loops" : "plays once") + ")",
+                     "Tracks: " + clip.jointNames().length + " joints" +
+                     (clip.rootTrack ? " + root" : "")];
+        if (clip.meta && clip.meta.source === "bvh") {
+          lines.push(clip.meta.frames + " frames @ " + Math.round(1 / clip.meta.frameTime) + " fps");
+          lines.push("Joint mapping (zombie <- file):");
+          for (var j in clip.meta.mapping) {
+            lines.push("  " + j + " <- " + (clip.meta.mapping[j] || "(none, stays at rest)"));
+          }
+        }
+        setInfo(lines.join("\n"));
+      }
+
+      function setPaused(p) {
+        gZombie.animator.paused = p;
+        document.getElementById("playBtn").textContent = p ? "Play" : "Pause";
+      }
+
+      function syncManualSliders() {
+        var r = gZombie.getJointRotation(document.getElementById("jointSelect").value);
+        ["X", "Y", "Z"].forEach(function (axis, i) {
+          var v = Math.round(((r[i] + 180) % 360 + 360) % 360 - 180);
+          document.getElementById("rot" + axis).value = v;
+          document.getElementById("rot" + axis + "Val").textContent = v;
+        });
+      }
+
+      function showPoseJSON() {
+        document.getElementById("poseOut").value = JSON.stringify(gZombie.getPoseEuler());
+      }
+
+      function setInfo(text) { document.getElementById("info").textContent = text; }
+
+      // A few more zombies wandering on their own circles, each with its own
+      // animator, random skin, size and walking speed. They all share one
+      // ZombieKit (meshes + one texture per skin), so extra zombies are cheap.
+      function setHorde(on) {
+        gHorde.forEach(function (h) {
+          var i = gModels.indexOf(h.zombie.root);
+          if (i !== -1) gModels.splice(i, 1);
+        });
+        gHorde = [];
+        if (!on) return;
+        var rng = ZB.makeRng(7);
+        for (var k = 0; k < 7; k++) {
+          var g = 0.8 + rng() * 0.35;
+          var z = new Zombie(gl, {
+            height: 1.75 + rng() * 0.35,
+            tint: [g, g, g]          // small brightness change only, so the skin colors stay true
+          });
+          var clip = rng() < 0.75 ? gClips.shamble : gClips.idle;
+          z.play(clip, { fade: 0, time: rng() * 3, speed: 0.8 + rng() * 0.4 });
+          gHorde.push({
+            zombie: z, walking: clip === gClips.shamble,
+            radius: 5 + rng() * 4, angle: rng() * Math.PI * 2,
+            dir: rng() < 0.5 ? 1 : -1
+          });
+          if (clip !== gClips.shamble) {
+            var a = rng() * Math.PI * 2, r = 4 + rng() * 4;
+            z.setPosition(Math.cos(a) * r, 0, Math.sin(a) * r);
+            z.setHeading(rng() * 360);
+          }
+          gModels.push(z.root);
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // Orbit camera
+      // ---------------------------------------------------------------------
+      function initCameraControls() {
+        var canvas = gl.canvas;
+        var drag = null;
+        canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        canvas.addEventListener("mousedown", function (e) {
+          drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+          canvas.focus();
+        });
+        window.addEventListener("mouseup", function () { drag = null; });
+        window.addEventListener("mousemove", function (e) {
+          if (!drag) return;
+          var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+          drag.x = e.clientX; drag.y = e.clientY;
+          if (drag.pan) {
+            // Move the orbit target along the camera's right and up.
+            var right = gCamera.getRight();
+            var k = gOrbit.dist * 0.0015;
+            gOrbit.target.x -= right.x * dx * k;
+            gOrbit.target.z -= right.z * dx * k;
+            gOrbit.target.y += dy * k;
+            document.getElementById("followBox").checked = false;
+          } else {
+            gOrbit.spin += dx * 0.008;
+            gOrbit.elev = Math.max(-1.45, Math.min(0.6, gOrbit.elev - dy * 0.006));
+          }
+        });
+        canvas.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          gOrbit.dist = Math.max(1.2, Math.min(40, gOrbit.dist * Math.exp(e.deltaY * 0.001)));
+        }, { passive: false });
+        document.addEventListener("keydown", function (e) { gKeys[e.code] = true; });
+        document.addEventListener("keyup", function (e) { gKeys[e.code] = false; });
+      }
+
+      function updateCamera(dt) {
+        if (gKeys.KeyW) gOrbit.dist = Math.max(1.2, gOrbit.dist - 3 * dt);
+        if (gKeys.KeyS) gOrbit.dist = Math.min(40, gOrbit.dist + 3 * dt);
+        if (gKeys.KeyA) gOrbit.spin += 1.2 * dt;
+        if (gKeys.KeyD) gOrbit.spin -= 1.2 * dt;
+        if (gKeys.KeyQ) gOrbit.target.y -= 1.5 * dt;
+        if (gKeys.KeyE) gOrbit.target.y += 1.5 * dt;
+
+        if (document.getElementById("followBox").checked) {
+          // Follow the zombie's hips (so mocap travel stays in view too).
+          var m = gZombie.joints.hips.getJointMatrix();
+          gOrbit.target.set(m[12], 1.0, m[14]);
+        }
+
+        // The camera looks along getFront(); put it `dist` behind the target.
+        gCamera.spin = gOrbit.spin;
+        gCamera.elevation = gOrbit.elev;
+        var f = gCamera.getFront();
+        gCamera.position.set(
+            gOrbit.target.x - f.x * gOrbit.dist,
+            gOrbit.target.y - f.y * gOrbit.dist,
+            gOrbit.target.z - f.z * gOrbit.dist);
+        gCamera.updateView();
+      }
+
+      // ---------------------------------------------------------------------
+      // Frame
+      // ---------------------------------------------------------------------
+      function onRender(dt) {
+        var step = Math.min(dt, 0.05);
+
+        // Animation first (writes joint rotations), then game-style movement
+        // of the root along a circle at the clip's walking speed.
+        gZombie.update(step);
+        var clip = gZombie.animator.clip;
+        if (gWalk.on && clip && clip.meta && clip.meta.walkSpeed && !gZombie.animator.paused) {
+          gWalk.angle += clip.meta.walkSpeed * gZombie.animator.speed * step / gWalk.radius;
+          // Walk counter-clockwise (seen from above) around the origin and
+          // face along the circle's tangent.
+          gZombie.setPosition(Math.cos(gWalk.angle) * gWalk.radius, 0, -Math.sin(gWalk.angle) * gWalk.radius);
+          gZombie.setHeading(180 + gWalk.angle * 180 / Math.PI);
+        }
+
+        gHorde.forEach(function (h) {
+          h.zombie.update(step);
+          if (!h.walking) return;
+          var speed = gClips.shamble.meta.walkSpeed * h.zombie.animator.speed;
+          h.angle += h.dir * speed * step / h.radius;
+          h.zombie.setPosition(Math.cos(h.angle) * h.radius, 0, -Math.sin(h.angle) * h.radius);
+          h.zombie.setHeading((h.dir > 0 ? 180 : 0) + h.angle * 180 / Math.PI);
+        });
+
+        // Keep the scrubber in sync while playing.
+        if (clip && !gZombie.animator.paused && clip.duration > 0) {
+          var t = clip.loop ? (gZombie.animator.time % clip.duration) / clip.duration
+                            : Math.min(1, gZombie.animator.time / clip.duration);
+          document.getElementById("timeRange").value = t;
+        }
+
+        updateCamera(step);
+        gLighting.update(dt);
+
+        gl.fClear();
+        gShader.activate().setPerspective(gCamera.projectionMatrix).setCameraMatrix(gCamera.viewMatrix);
+        gLighting.apply(gShader, gCamera);
+
+        for (const model of gModels) {
+          gShader.renderModel(model, null, (part) => gLighting.applyMaterial(gShader, part));
+        }
+
+        // Joint markers sit INSIDE the boxes, so draw them again on top
+        // with the depth test off (their matrices were updated above).
+        if (document.getElementById("jointsBox").checked) {
+          gl.disable(gl.DEPTH_TEST);
+          gZombie.markers.forEach(function (mk) {
+            gLighting.applyMaterial(gShader, mk);
+            gShader.setModelMatrix(mk.transform.getViewMatrix());
+            gShader.drawMesh(mk.mesh);
+          });
+          gl.enable(gl.DEPTH_TEST);
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="canvasContainer">
+      <canvas id="glcanvas" tabindex="0"></canvas>
+
+      <div id="panel">
+        <b>Zombie model test</b><br/>
+        Clip:
+        <select id="clipSelect">
+          <option value="shamble">Shamble walk (keyframes)</option>
+          <option value="idle">Idle sway (keyframes)</option>
+          <option value="lunge">Lunge attack (keyframes, once)</option>
+          <option value="deathFall">Death fall (frame array, once)</option>
+          <option value="mocap" disabled>Mocap: loading .bvh...</option>
+          <option value="rest">Rest / bind pose</option>
+          <option value="manual">Manual pose (sliders)</option>
+        </select><br/>
+        <button id="playBtn">Pause</button>
+        <button id="restartBtn">Restart</button>
+        Time <input id="timeRange" type="range" min="0" max="1" step="0.001" value="0"/><br/>
+        Speed <input id="speedRange" type="range" min="0" max="2" step="0.05" value="1"/>
+        <span id="speedLabel">1.00x</span><br/>
+        <label><input id="walkBox" type="checkbox" checked/>Walk in a circle</label>
+        <label><input id="followBox" type="checkbox" checked/>Camera follows</label><br/>
+        <label><input id="jointsBox" type="checkbox"/>Show joints</label>
+        <label><input id="hordeBox" type="checkbox"/>Horde</label><br/>
+        Skin
+        <select id="skinSelect">
+          <option value="random">Random</option>
+          <option value="0">Skin One</option>
+          <option value="1">Skin Two</option>
+          <option value="2">Skin Three</option>
+          <option value="painted">Painted (procedural)</option>
+        </select>
+        <button id="rerollBtn">Re-roll</button>
+
+        <div class="section">
+          Load your own mocap (.bvh):<br/>
+          <input id="bvhFile" type="file" accept=".bvh"/><br/>
+          <label><input id="travelBox" type="checkbox"/>Keep the capture's travel</label>
+        </div>
+
+        <div id="manualPanel" class="section" style="display:none">
+          Joint <select id="jointSelect"></select>
+          <button id="resetPoseBtn">Reset pose</button><br/>
+          <label>X</label><input id="rotX" type="range" min="-180" max="180" step="1" value="0"/> <span id="rotXVal">0</span><br/>
+          <label>Y</label><input id="rotY" type="range" min="-180" max="180" step="1" value="0"/> <span id="rotYVal">0</span><br/>
+          <label>Z</label><input id="rotZ" type="range" min="-180" max="180" step="1" value="0"/> <span id="rotZVal">0</span><br/>
+          <textarea id="poseOut" readonly></textarea>
+        </div>
+
+        <div class="section" id="info"></div>
+        <div class="hint">Left-drag: orbit. Wheel: zoom. Right-drag / shift-drag: pan.<br/>
+          W/S zoom, A/D orbit, Q/E move the camera down / up.</div>
+      </div>
+    </div>
+  </body>
+</html>
