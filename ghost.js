@@ -1,16 +1,18 @@
-class Ghost {
+class Ghost extends Monster {
     constructor() {
-        this.model = null;
+        super("ghost");
         this.time = 0;
 
-        this.baseX = 0;
-        this.baseY = 0;
-        this.baseZ = 0;
-
+        // Ghost dimenstion params
         this.bodyHeight = 1.5;
         this.bodyRadius = 0.7;
         this.legHeight = 0.3;
         this.bodyCenterY = this.legHeight + this.bodyHeight * 0.5;
+
+        //Ghost hitbox update
+        this.hbWidth = this.bodyRadius * 2;
+        this.hbHeight = this.bodyHeight + this.legHeight;
+        this.hbDepth = this.bodyRadius * 2;
 
         this.leftArm = null;
         this.rightArm = null;
@@ -19,9 +21,7 @@ class Ghost {
     }
 
     setPosition(x, y, z) {
-        this.baseX = x;
-        this.baseY = y;
-        this.baseZ = z;
+        super.setPosition(x, y, z);
 
         if (this.model) {
             this.model.setPosition(
@@ -179,14 +179,18 @@ class Ghost {
         rightFoot.mesh.doBlending = true;
         root.addChild(rightFoot);
 
-        root.setPosition(this.baseX, this.baseY + this.bodyCenterY, this.baseZ);
+        root.setPosition(
+            this.position.x, 
+            this.position.y + this.bodyCenterY, 
+            this.position.z
+        );
 
         this.model = root;
         return this.model;
     }
 
     // Gentle bob and arm sway. Call once per frame after the model exists.
-    update(dt) {
+    animateModel(dt) {
         if (!this.model) return;
 
         this.time += dt;
@@ -194,9 +198,9 @@ class Ghost {
         const bob = Math.sin(this.time * 1.8) * 0.09;
 
         this.model.setPosition(
-            this.baseX,
-            this.baseY + this.bodyCenterY + bob,
-            this.baseZ
+            this.position.x,
+            this.position.y + this.bodyCenterY + bob,
+            this.position.z
         );
 
         if (this.leftArm) {

@@ -277,5 +277,12 @@ class Monster {
             this.position.y,
             this.position.z + dz * step
         );
+
+        this.animateModel(dt);
+    }
+
+    // "Abstract" methods
+    animateModel(dt) {
+
     }
 }
