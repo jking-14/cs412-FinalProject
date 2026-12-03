@@ -45,11 +45,6 @@ function GLInstance(canvasId) {
 
     // turns arrays into buffers and setup VAO (vertex array object) that will predefine buffers to standard shader attributes
     gl.fCreateMeshVAO = function(name, arrayIndices, arrayVertices, arrayNormals, arrayUVs, vertexComponentLen = 3) {
-
-        if (this.mMeshCache[name]) {
-            return this.mMeshCache[name];
-        }
-
         var rtn = {
             drawMode: this.TRIANGLES
         };
@@ -105,11 +100,6 @@ function GLInstance(canvasId) {
     }
 
     gl.fLoadTexture = function (name, img, doYFlip) {
-
-        if (this.mTextureCache[name]) {
-            return this.mTextureCache[name];
-        }
-
         const tex = this.createTexture();
         if (doYFlip) {
             this.pixelStorei(this.UNPACK_FLIP_Y_WEBGL, true);
