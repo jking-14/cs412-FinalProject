@@ -67,6 +67,17 @@
     <script src="camera.js"></script>
     <script src="Monster.js"></script>
     <script src="ghost.js"></script>
+    // Zombie
+
+    <script src="zombie/ZombieConfig.js"></script>
+    <script src="zombie/ZombieHelpers.js"></script>
+    <script src="zombie/ZombieKit.js"></script>
+    <script src="zombie/ZombieModel.js"></script>
+    <script src="zombie/ZombieClip.js"></script>
+    <script src="zombie/ZombieBVH.js"></script>
+    <script src="zombie/ZombieAnimator.js"></script>
+    <script src="zombie/ZombieAnimations.js"></script>
+
     <script src="Shockwave.js"></script>
     <script src="Boss.js"></script>
     <script src="player.js"></script>
@@ -187,10 +198,10 @@
         gModels.push(floor);
 
         // Create zombie
-        const zombie = new Monster("zombie");
-        zombie.setPosition(0, 0, 0);
+        const zombie = new Zombie(gl, { height: 1.95, position: [0, 0, 0], heading: 0 });
         gMonsters.push(zombie);
         gModels.push(zombie.createModel(gl));
+        zombie.play(ZombieAnimations.shamble());
 
         // Initialize shockwave
         gShockwave = new Shockwave(gl);

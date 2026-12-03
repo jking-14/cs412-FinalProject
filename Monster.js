@@ -241,9 +241,14 @@ class Monster {
         this.updateFlash(dt);
         this.attackTimer = Math.max(0, this.attackTimer - dt);
 
+        if (!player) {
+            this.animateModel(dt);
+            return this;
+        }
+        
         if (this.touchesPlayer(player)) {
             if (this.attackTimer === 0) {
-                player.takeDamage(10);
+                player.takeDamage(this.damage);
                 this.attackTimer = this.attackCooldown;
             }
 
@@ -279,6 +284,7 @@ class Monster {
         );
 
         this.animateModel(dt);
+        return this;
     }
 
     // "Abstract" methods
